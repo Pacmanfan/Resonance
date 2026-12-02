@@ -110,6 +110,66 @@ TEST(a_file_gives_back_every_sample_and_its_description) {
     CHECK(strcmp(h.firmware, "0.11.0") == 0 && strcmp(h.audio, "Trance 10-4.5 Hz") == 0);
     CHECK_NEAR(h.primaryHz, 136.1, 0.01);
     CHECK_NEAR(h.beatHz, 7.8, 0.01);
+    CHECK(h.category == 0 && h.assignment == MindAssignment::Chosen);
+}
+
+TEST(a_category_target_and_a_drawn_condition_are_kept) {
+    MindHeader h = header();
+    h.target = MindTarget::Category;
+    h.category = 6;
+    h.condition = MindCondition::Control;
+    h.assignment = MindAssignment::Balanced;
+    uint8_t bytes[kMindHeaderBytes];
+    MindFileWriter writer;
+    writer.begin();
+    CHECK(writer.header(h, bytes, sizeof(bytes)) == kMindHeaderBytes);
+    CHECK(bytes[84] == 6 && bytes[85] == 2);
+    MindFileReader reader;
+    reader.begin();
+    CHECK(reader.feed(bytes, sizeof(bytes)) && reader.headerValid());
+    CHECK(reader.header().target == MindTarget::Category && reader.header().category == 6);
+    CHECK(reader.header().assignment == MindAssignment::Balanced && reader.header().condition == MindCondition::Control);
+    // What may not be.
+    h.category = 8;
+    CHECK(!isValidMindHeader(h));
+    h = header();
+    h.category = 3;  // a category without a category target
+    CHECK(!isValidMindHeader(h));
+    h = header();
+    h.assignment = MindAssignment::Random;
+    h.condition = MindCondition::Baseline;  // only meditation and control are drawn
+    CHECK(!isValidMindHeader(h));
+    h.condition = MindCondition::Meditation;
+    CHECK(isValidMindHeader(h));
+    h.assignment = static_cast<MindAssignment>(3);
+    CHECK(!isValidMindHeader(h));
+    // The summary says so, and reads back.
+    h = header();
+    h.target = MindTarget::Category;
+    h.category = 6;
+    h.assignment = MindAssignment::Random;
+    MindStats stats;
+    stats.begin(h.windowSamples, h.target, h.category);
+    for (uint32_t v = 0; v < 800; ++v) stats.add(v);
+    MindSummary s;
+    stats.summary(s);
+    std::string all;
+    char line[kMindSummaryLineMax];
+    MindRecordParser parser;
+    parser.begin();
+    for (uint8_t i = 0; mindSummaryLine(h, s, MindEnd::Completed, 0, i, line, sizeof(line)); ++i) {
+        all += std::string(line) + "\n";
+        CHECK(parser.line(line));
+    }
+    CHECK(all.find("target=3 Category 7\n") != std::string::npos);
+    CHECK(all.find("target_category=6 hits=100\n") != std::string::npos);
+    CHECK(all.find("assignment=1 Random\n") != std::string::npos);
+    MindRecord r;
+    CHECK(parser.finish(r));
+    CHECK(r.target == MindTarget::Category && r.category == 6 && r.assignment == MindAssignment::Random);
+    char row[200];
+    CHECK(mindCsvRow(r, row, sizeof(row)));
+    CHECK(std::string(row).find("42,Software PRNG,Meditation,Random,Directed,Category 7,Orb,250,800,") == 0);
 }
 
 TEST(the_file_can_arrive_in_pieces_of_any_size) {
@@ -284,14 +344,15 @@ TEST(the_summary_text_names_everything_and_reads_back) {
     std::vector<std::string> lines;
     char line[kMindSummaryLineMax];
     for (uint8_t i = 0; mindSummaryLine(h, s, MindEnd::Stopped, 3, i, line, sizeof(line)); ++i) lines.push_back(line);
-    CHECK(lines.size() == 36);
+    CHECK(lines.size() == 38);
     CHECK(lines[0] == "RESONANCE MINDFIELD 1");
     std::string all;
     for (const auto& l : lines) all += l + "\n";
     for (const char* needle : {"id=42", "source=6 Software PRNG", "class=Software control", "physical_entropy=no",
                                "condition=1 Meditation", "mode=1 Directed", "target=1 More ones", "visualization=1 Orb",
                                "rate=250", "samples=10000", "bits=320000", "gaps=3", "ended=1 Stopped",
-                               "audio=Trance 10-4.5 Hz, 136.1 + 7.8 Hz, on", "not evidence of a cause"}) {
+                               "audio=Trance 10-4.5 Hz, 136.1 + 7.8 Hz, on", "not evidence of a cause",
+                               "target_category=none", "assignment=0 Chosen"}) {
         if (all.find(needle) == std::string::npos) {
             printf("  missing: %s\n", needle);
             CHECK(false);
@@ -310,7 +371,7 @@ TEST(the_summary_text_names_everything_and_reads_back) {
     // As a table row.
     char row[200], head[200];
     CHECK(mindCsvHeader(head, sizeof(head)) && mindCsvRow(r, row, sizeof(row)));
-    CHECK(std::string(row).find("42,Software PRNG,Meditation,Directed,More ones,Orb,250,10000,320000,") == 0);
+    CHECK(std::string(row).find("42,Software PRNG,Meditation,Chosen,Directed,More ones,Orb,250,10000,320000,") == 0);
     int commasHead = 0, commasRow = 0;
     for (const char* c = head; *c; ++c) commasHead += *c == ',';
     for (const char* c = row; *c; ++c) commasRow += *c == ',';
@@ -335,8 +396,8 @@ TEST(a_summary_that_is_not_one_is_refused) {
     CHECK(parser.finish(r));
     CHECK(parser.line("ones=321"));  // more ones than bits
     CHECK(!parser.finish(r));
-    for (const char* bad : {"source=7", "source=0", "condition=4", "mode=2", "target=3", "rate=1001", "samples=x",
-                            "ended=9", "id=-1"}) {
+    for (const char* bad : {"source=7", "source=0", "condition=4", "mode=2", "target=4", "rate=1001", "samples=x",
+                            "ended=9", "id=-1", "target_category=8", "assignment=3"}) {
         parser.begin();
         parser.line("RESONANCE MINDFIELD 1");
         parser.line("source=1");
@@ -361,6 +422,34 @@ TEST(sixty_four_bit_counts_are_written_in_full) {
     CHECK(mindSummaryLine(h, s, MindEnd::Completed, 0, 17, line, sizeof(line)));
     CHECK(strcmp(line, "ones=80000000001") == 0);
     CHECK(!mindSummaryLine(h, s, MindEnd::Completed, 0, 14, line, 10));
+}
+
+TEST(a_balanced_block_has_two_runs_of_each) {
+    MindBlock block;
+    bool seen[16] = {};
+    for (uint32_t b = 0; b < 12; ++b) {
+        int control = 0;
+        for (int run = 0; run < 4; ++run) {
+            const MindCondition c = mindBlockNext(block, b * 7u + static_cast<uint32_t>(run));
+            CHECK(c == MindCondition::Meditation || c == MindCondition::Control);
+            control += c == MindCondition::Control;
+        }
+        CHECK(control == 2);
+        CHECK(block.used == 4);
+        seen[block.order & 15u] = true;
+    }
+    int orders = 0;
+    for (bool s : seen) orders += s;
+    CHECK(orders == 6);  // every order came up
+    // A stored block that makes no sense starts again.
+    block.order = 0xF;
+    block.used = 1;
+    mindBlockNext(block, 2);
+    CHECK(block.order == 0x6 && block.used == 1);
+    // A single draw.
+    CHECK(mindDrawCondition(0x80000000u) == MindCondition::Control);
+    CHECK(mindDrawCondition(0x7FFFFFFFu) == MindCondition::Meditation);
+    CHECK(strcmp(mindAssignmentName(MindAssignment::Balanced), "Balanced") == 0);
 }
 
 TEST(names_for_everything_stored) {

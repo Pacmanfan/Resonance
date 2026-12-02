@@ -49,6 +49,7 @@ uint8_t stepped(uint8_t value, int delta, uint8_t lo, uint8_t hi) {
 void Ui::openSub(Sub sub) {
     _helpOpen = false;
     if (sub == Sub::MindResult && _sub != Sub::MindResult) _resultPage = 0;
+    _mindConfirm = false;
     _sub = sub;
     _slotArmed = 0xFF;
     if (_adv.stageIndex >= _adv.session.stageCount) _adv.stageIndex = 0;

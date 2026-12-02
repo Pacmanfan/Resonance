@@ -49,7 +49,8 @@ docs/architecture/              current system explanation
 
 Resonance (the product this repository builds):
 
-* `docs/ARCHITECTURE.md`, `docs/DSP.md`, `docs/HARDWARE.md`, `docs/ROADMAP.md`, `docs/MINDFIELD.md` — the public overviews: firmware architecture, signal path, hardware summary, roadmap, and the Mindfield research concept (not implemented).
+* `docs/ARCHITECTURE.md`, `docs/DSP.md`, `docs/HARDWARE.md`, `docs/ROADMAP.md`, `docs/MINDFIELD.md` — the public overviews: firmware architecture, signal path, hardware summary, roadmap, and Mindfield (the research concept and what is built of it).
+* `docs/CHECKLIST.md` — what a person checks by ear and eye on the device.
 * `docs/requirements/resonance.md` — the product requirements (`RES-*`): process, hardware, audio engine, playback, sessions, configuration, Bluetooth, GUI. The Wi-Fi and web administration requirements are withdrawn (firmware 0.10.0, ADR-000205).
 * `docs/architecture/HARDWARE.md` and `docs/architecture/GPIO_MAP.md` — the audited board, its GPIO ownership and the I2S wiring proposal.
 * `docs/architecture/ARCHITECTURE.md` — the firmware architecture.

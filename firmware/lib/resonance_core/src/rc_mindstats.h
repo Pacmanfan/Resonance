@@ -31,7 +31,17 @@ constexpr uint8_t kLags[kLagCount] = {1, 2, 8, 32};  // in bits
 constexpr double kZ95 = 1.959963984540054;
 
 // The direction chosen before a directed experiment. Stored in files.
-enum class MindTarget : uint8_t { None = 0, MoreOnes = 1, MoreZeros = 2 };
+// Category: one of kMindCategories outcomes of a sample is to come up more
+// often than its share (RES-MIND-004).
+enum class MindTarget : uint8_t { None = 0, MoreOnes = 1, MoreZeros = 2, Category = 3 };
+
+// A sample's category: its three lowest bits, the lowest the most
+// significant - the channel a River particle ends in. Every category is
+// equally likely from fair bits.
+constexpr uint8_t kMindCategories = 8;
+inline uint8_t mindCategory(uint32_t sample) {
+    return static_cast<uint8_t>(((sample & 1u) << 2) | (sample & 2u) | ((sample >> 2) & 1u));
+}
 
 struct MindSummary {
     uint64_t samples = 0;
@@ -43,10 +53,13 @@ struct MindSummary {
     double ciLow = 0.0;       // 95 % Wilson interval of the proportion
     double ciHigh = 1.0;
     double pTwoSided = 1.0;
-    // Directed experiments: the same score counted towards the target, and
-    // the one-sided probability of a score at least this large by chance.
+    // Directed experiments: the score towards the target, and the one-sided
+    // probability of a score at least this large by chance. For a direction
+    // it is the bit balance with its sign; for a category it is how often
+    // that category came up against its share of 1 in 8.
     double directedZ = 0.0;
     double pDirected = 1.0;
+    uint64_t categoryHits = 0;  // samples in the target category; 0 without one
     // Runs of identical bits (Wald-Wolfowitz).
     uint64_t runs = 0;
     double runsExpected = 0.0;
@@ -73,13 +86,16 @@ struct MindSummary {
 class MindStats {
 public:
     // `windowSamples` is the length of a measurement window in samples (at
-    // least 1). The target cannot be changed afterwards.
-    void begin(uint32_t windowSamples, MindTarget target);
+    // least 1). The target, and the category of a category target
+    // (0..kMindCategories-1), cannot be changed afterwards.
+    void begin(uint32_t windowSamples, MindTarget target, uint8_t category = 0);
     void add(uint32_t sample);
 
     uint64_t samples() const { return _samples; }
     uint64_t ones() const { return _ones; }
     MindTarget target() const { return _target; }
+    uint8_t category() const { return _category; }
+    uint64_t categoryHits() const { return _categoryHits; }
     uint32_t windows() const { return _windows; }
     // Bit balance of everything so far; 0 before the first sample.
     double z() const;
@@ -93,6 +109,8 @@ public:
 
 private:
     MindTarget _target = MindTarget::None;
+    uint8_t _category = 0;
+    uint64_t _categoryHits = 0;
     uint32_t _windowSamples = 1;
     uint64_t _samples = 0;
     uint64_t _ones = 0;

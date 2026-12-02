@@ -188,6 +188,8 @@ TEST(flow_channels_follow_the_three_decisions) {
     CHECK(flowChannel(7) == 7);
     CHECK(flowChannel(1) == 4);  // first decision right, then left, left
     CHECK(flowChannel(4) == 1);  // left, left, right
+    // A category target names the same channels (rc_mindstats).
+    for (uint32_t v = 0; v < 1024; ++v) CHECK(flowChannel(v * 2654435761u) == mindCategory(v * 2654435761u));
     CHECK(flowChannel(0xFFFFFFF8u) == 0);  // only the low three bits decide
     CHECK(!flowTurn(2, 0) && flowTurn(2, 1) && !flowTurn(2, 2) && !flowTurn(0xFF, 3));
     FlowCounts flow;

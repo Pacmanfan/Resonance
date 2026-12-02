@@ -73,6 +73,9 @@ enum class Event : uint8_t {
     MindRecover,      // summarise interrupted experiments
     MindExport,       // write the table of all experiments
     MindDone,         // leave the result
+    MindDraw,         // draw the condition of the next run (Mind::plan): sets Mind::drawn
+    MindDelete,       // delete the experiment shown in the result, confirmed twice on the screen
+    MindText,         // write the shown experiment's samples as text
     StageCapture,     // stage Advanced::stageIndex takes (or drops) what is set now: eventArg() 0 partials, 1 noise, 2 breathing, 3 recording
 };
 
@@ -114,7 +117,15 @@ struct Mind {
     uint8_t secondsIndex = 1;
     bool directed = false;
     rc::MindTarget target = rc::MindTarget::MoreOnes;  // used when directed
-    rc::MindCondition condition = rc::MindCondition::Baseline;
+    uint8_t category = 0;     // of a category target, 0..7
+    rc::MindCondition condition = rc::MindCondition::Baseline;  // used when plan is 0
+    // How the condition is decided: 0 chosen above, 1 drawn at random for
+    // each run, 2 from a balanced block. Both draws give meditation or
+    // control, and the result is shown before the run is started.
+    uint8_t plan = 0;
+    bool drawn = false;       // a drawn condition waits for its run; it cannot be drawn again
+    rc::MindCondition drawnCondition = rc::MindCondition::Meditation;
+    uint8_t session = 0;      // 0: none; else factory session `session - 1`, started with the run
     rc::MindViz viz = rc::MindViz::Orb;
     // Sources.
     MindSourceInfo sources[kMindSources];
@@ -231,6 +242,7 @@ public:
     // button without touching the picture.
     void showMindRun();
     void showMindResult();
+    void openMindHome();  // after an experiment was deleted from its result
     void mindPauseChanged();
 
     void begin();
@@ -370,7 +382,7 @@ private:
     uint8_t _slotArmed = 0xFF;     // a used slot tapped once for saving
     int16_t _homeBar = 0;          // breathing bar as drawn on Home, in pixels
     int16_t _breathBar = 0;        // and on the breathing screen
-    char _advLabel[6][28] = {};
+    char _advLabel[8][28] = {};
     // Mindfield: the picture on the active screen.
     uint32_t _vizFrameMs = 0;
     uint32_t _vizWindows = 0;      // windows the pattern pictures have taken
@@ -385,6 +397,7 @@ private:
     rc::Labyrinth _maze;
     char _mindLabel[kMindPage + 2][30] = {};
     uint8_t _resultPage = 0;       // page of the Mindfield result
+    bool _mindConfirm = false;     // DELETE was pressed once: the next press deletes
     bool _helpOpen = false;
     bool _helpList = false;        // the list of topics, not a topic
     uint8_t _helpTopic = 0;

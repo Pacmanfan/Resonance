@@ -8,6 +8,25 @@ Versions before 0.10.0 were never published as releases.
 "Not verified by a person" means: built, host-tested and exercised on the
 board through serial commands, but not yet judged by ear or eye.
 
+## 0.14.0 — 2026-12-02
+
+Mindfield items of the development directive that were still missing. Built
+and host-tested; **not yet run on the board.**
+
+- Category target: a directed experiment can favour one of eight categories
+  of a sample (the River channels), scored against its share of 1 in 8.
+- Conditions drawn by the device: *Random M/C* draws meditation or control
+  for each run, *Balanced M/C* gives two of each in every block of four, in
+  an order drawn at random and kept across restarts. The draw is shown
+  before the run starts and is recorded with it.
+- A factory session can be chosen in the set-up and starts with the run.
+- On the second page of a result: TEXT FILE writes the samples as text
+  (`EXPORTS/Ennnnn.CSV`), DELETE (pressed twice) removes the experiment.
+- Serial: `mind text <id>`, `mind delete <id>`, targets `cat1`..`cat8`.
+- The raw file uses two of its reserved header bytes (category, assignment);
+  older files read as before. The summary table has a new column,
+  `assignment`.
+
 ## 0.13.2 — 2026-11-23
 
 - Development command `shot` and `firmware/tools/screenshot.py`: the

@@ -76,10 +76,11 @@ MindComparison compareProportions(uint64_t ones1, uint64_t bits1, uint64_t ones2
     return out;
 }
 
-void MindStats::begin(uint32_t windowSamples, MindTarget target) {
+void MindStats::begin(uint32_t windowSamples, MindTarget target, uint8_t category) {
     *this = MindStats();
     _windowSamples = windowSamples == 0 ? 1 : windowSamples;
     _target = target;
+    _category = target == MindTarget::Category && category < kMindCategories ? category : 0;
 }
 
 void MindStats::add(uint32_t x) {
@@ -112,6 +113,7 @@ void MindStats::add(uint32_t x) {
     _previous = x;
     _ones += ones;
     ++_samples;
+    if (_target == MindTarget::Category && mindCategory(x) == _category) ++_categoryHits;
 
     _windowOnes += ones;
     if (++_windowFill >= _windowSamples) {
@@ -133,6 +135,12 @@ double MindStats::z() const { return balanceZ(_ones, _samples * 32u); }
 double MindStats::directedZ() const {
     if (_target == MindTarget::MoreOnes) return z();
     if (_target == MindTarget::MoreZeros) return -z();
+    if (_target == MindTarget::Category && _samples != 0) {
+        // Hits against a binomial with p = 1/8.
+        const double n = static_cast<double>(_samples);
+        const double p = 1.0 / kMindCategories;
+        return (static_cast<double>(_categoryHits) - n * p) / sqrt(n * p * (1.0 - p));
+    }
     return 0.0;
 }
 
@@ -154,6 +162,7 @@ void MindStats::summary(MindSummary& out) const {
     out.ciLow = centre - half;
     out.ciHigh = centre + half;
     out.directedZ = directedZ();
+    out.categoryHits = _categoryHits;
     out.pDirected = _target == MindTarget::None ? 1.0 : normalUpperTail(out.directedZ);
 
     // Runs. The run still open counts, as it does in the test's definition.

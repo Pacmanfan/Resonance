@@ -1,0 +1,48 @@
+{
+ "work": "WORK-000052",
+ "runs": [
+  {
+   "at": "2026-12-02T16:44:56.408434+00:00",
+   "verdict": "PASS",
+   "gate_version": 3,
+   "work": "WORK-000052",
+   "request": "2026-11-23-resonance-master-development-d-req-chat-20261123-001.md",
+   "request_id": "REQ-CHAT-20261123-001",
+   "request_fingerprint": "5fdad92047d56bdcc4fa582a12e78ba73de40bc8fbf9358a9f79199e61248b6d",
+   "request_code_paths": [
+    "firmware/lib/resonance_core/src/rc_help.cpp",
+    "firmware/lib/resonance_core/src/rc_mindfile.cpp",
+    "firmware/lib/resonance_core/src/rc_mindfile.h",
+    "firmware/lib/resonance_core/src/rc_mindstats.cpp",
+    "firmware/lib/resonance_core/src/rc_mindstats.h",
+    "firmware/lib/resonance_core/src/rc_mindviz.h",
+    "firmware/src/gui/ui.h",
+    "firmware/src/gui/ui_advanced.cpp",
+    "firmware/src/gui/ui_mind.cpp",
+    "firmware/src/main.cpp",
+    "firmware/src/mind/mindfield.cpp",
+    "firmware/src/mind/mindfield.h",
+    "firmware/src/storage/settings_store.cpp",
+    "firmware/src/storage/settings_store.h",
+    "firmware/src/version.h",
+    "firmware/tests/test_mindfile.cpp",
+    "firmware/tests/test_mindstats.cpp",
+    "firmware/tests/test_mindviz.cpp",
+    "firmware/tools/host_tests.py"
+   ],
+   "test_runs": [
+    "20261202T114411-3765659"
+   ],
+   "evidence": [
+    "VER-000053"
+   ],
+   "head": "835f18407ed1eb546652a601864dab6ffe5e3423",
+   "agent_id": "agent-dev-20261117205050-9ef7a9",
+   "fails": [],
+   "warns": [
+    "4 unowned change(s) in the tree (not this request's; never committed by it)"
+   ],
+   "passes": 13
+  }
+ ]
+}

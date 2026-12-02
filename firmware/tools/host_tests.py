@@ -15,6 +15,7 @@ import os
 import shutil
 import subprocess
 import sys
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 FIRMWARE = Path(__file__).resolve().parent.parent
@@ -23,6 +24,14 @@ TESTS = FIRMWARE / "tests"
 OUT = FIRMWARE.parent / "tmp" / "host_tests"
 FLAGS = ["-std=gnu++17", "-O1", "-g", "-Wall", "-Wextra", "-Werror",
          "-fsanitize=address,undefined", "-fno-sanitize-recover=all"]
+LINK_FLAGS = ["-fsanitize=address,undefined"]
+
+
+def compile_one(compiler: str, source: Path, obj: Path) -> bool:
+    """Compiles one source; its diagnostics go to the terminal."""
+    obj.parent.mkdir(parents=True, exist_ok=True)
+    return subprocess.run([compiler, *FLAGS, f"-I{CORE}", f"-I{TESTS}", "-c", str(source),
+                           "-o", str(obj)]).returncode == 0
 
 
 def main() -> int:
@@ -37,13 +46,26 @@ def main() -> int:
         print("host_tests: no test program selected", file=sys.stderr)
         return 2
     OUT.mkdir(parents=True, exist_ok=True)
-    core_sources = sorted(str(p) for p in CORE.glob("*.cpp"))
+    # The core is compiled once and linked into every program (it used to be
+    # compiled again for each one), and the compilations run side by side.
+    # Every object is built afresh on each call: nothing stale is ever linked.
+    core_sources = sorted(CORE.glob("*.cpp"))
+    core_objects = [OUT / "core" / (p.stem + ".o") for p in core_sources]
+    test_objects = [OUT / "tests" / (p.stem + ".o") for p in programs]
+    jobs = max(1, os.cpu_count() or 1)
+    with ThreadPoolExecutor(max_workers=jobs) as pool:
+        core_ok = list(pool.map(lambda pair: compile_one(compiler, *pair), zip(core_sources, core_objects)))
+        test_ok = list(pool.map(lambda pair: compile_one(compiler, *pair), zip(programs, test_objects)))
+    core_fine = all(core_ok)
+    if not core_fine:
+        for source, ok in zip(core_sources, core_ok):
+            if not ok:
+                print(f"FAIL {source.name}: the core does not compile")
     failed = 0
-    for program in programs:
+    for program, obj, ok in zip(programs, test_objects, test_ok):
         binary = OUT / program.stem
-        build = subprocess.run([compiler, *FLAGS, f"-I{CORE}", f"-I{TESTS}",
-                                str(program), *core_sources, "-o", str(binary)])
-        if build.returncode != 0:
+        if not ok or not core_fine or subprocess.run([compiler, *LINK_FLAGS, str(obj),
+                                                      *map(str, core_objects), "-o", str(binary)]).returncode != 0:
             print(f"FAIL {program.name}: does not compile")
             failed += 1
             continue

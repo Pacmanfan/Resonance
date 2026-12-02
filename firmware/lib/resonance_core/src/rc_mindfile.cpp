@@ -82,8 +82,45 @@ const char* mindTargetName(MindTarget t) {
         case MindTarget::None: return "None";
         case MindTarget::MoreOnes: return "More ones";
         case MindTarget::MoreZeros: return "More zeros";
+        case MindTarget::Category: return "Category";
     }
     return "?";
+}
+
+const char* mindAssignmentName(MindAssignment a) {
+    switch (a) {
+        case MindAssignment::Chosen: return "Chosen";
+        case MindAssignment::Random: return "Random";
+        case MindAssignment::Balanced: return "Balanced";
+    }
+    return "?";
+}
+
+MindCondition mindDrawCondition(uint32_t random) {
+    // The highest bit: a source's lowest bits are the likeliest to be poor.
+    return (random >> 31) != 0 ? MindCondition::Control : MindCondition::Meditation;
+}
+
+MindCondition mindBlockNext(MindBlock& block, uint32_t random) {
+    // The six ways of placing two control runs among four.
+    static const uint8_t kOrders[6] = {0x3, 0x5, 0x6, 0x9, 0xA, 0xC};
+    bool valid = false;
+    for (uint8_t order : kOrders) valid = valid || order == block.order;
+    if (block.used >= 4 || !valid) {
+        // 2^32 is not a multiple of 6: the first four orders are more likely
+        // by about one part in a billion.
+        block.order = kOrders[random % 6u];
+        block.used = 0;
+    }
+    const bool control = ((block.order >> block.used) & 1u) != 0;
+    ++block.used;
+    return control ? MindCondition::Control : MindCondition::Meditation;
+}
+
+void mindTargetText(MindTarget t, uint8_t category, char* out, size_t capacity) {
+    if (capacity == 0) return;
+    if (t == MindTarget::Category) snprintf(out, capacity, "Category %u", static_cast<unsigned>(category) + 1u);
+    else snprintf(out, capacity, "%s", mindTargetName(t));
 }
 
 const char* mindVizName(MindViz v) {
@@ -124,9 +161,17 @@ bool isValidMindHeader(const MindHeader& h) {
     // Only a hardware-entropy source may be recorded as physical entropy.
     if (h.physicalEntropy && h.sourceClass != RngClass::HardwareEntropy) return false;
     if (static_cast<uint8_t>(h.condition) > 3 || static_cast<uint8_t>(h.mode) > 1) return false;
-    if (static_cast<uint8_t>(h.target) > 2 || static_cast<uint8_t>(h.viz) > 12) return false;
+    if (static_cast<uint8_t>(h.target) > 3 || static_cast<uint8_t>(h.viz) > 12) return false;
     // A directed experiment has a target; an open one has none.
     if ((h.mode == MindMode::Directed) != (h.target != MindTarget::None)) return false;
+    // A category only with a category target.
+    if (h.target == MindTarget::Category ? h.category >= kMindCategories : h.category != 0) return false;
+    if (static_cast<uint8_t>(h.assignment) > 2) return false;
+    // Only meditation and control runs are assigned by drawing.
+    if (h.assignment != MindAssignment::Chosen && h.condition != MindCondition::Meditation &&
+        h.condition != MindCondition::Control) {
+        return false;
+    }
     if (h.rate < 1 || h.rate > 1000) return false;
     if (h.windowSamples < 1 || h.windowSamples > 600000u) return false;
     if (memchr(h.firmware, '\0', sizeof(h.firmware)) == nullptr) return false;
@@ -181,6 +226,8 @@ size_t MindFileWriter::header(const MindHeader& h, uint8_t* out, size_t capacity
     copyText(out + 56, h.audio, 24);
     put16(out + 80, tenths(h.primaryHz));
     put16(out + 82, tenths(h.beatHz));
+    out[84] = h.category;
+    out[85] = static_cast<uint8_t>(h.assignment);
     put32(out + 92, crc32(out, 92));
     return kMindHeaderBytes;
 }
@@ -268,6 +315,10 @@ bool MindFileReader::record() {
             h.audio[23] = '\0';
             h.primaryHz = static_cast<float>(get16(_buffer + 80)) * 0.1f;
             h.beatHz = static_cast<float>(get16(_buffer + 82)) * 0.1f;
+            // Zero in files from before these fields existed: no category,
+            // chosen by hand.
+            h.category = _buffer[84];
+            h.assignment = static_cast<MindAssignment>(_buffer[85]);
             if (!isValidMindHeader(h)) return false;
             _header = h;
             _headerValid = true;
@@ -371,7 +422,10 @@ bool mindSummaryLine(const MindHeader& h, const MindSummary& s, MindEnd reason, 
         case 4: n = snprintf(out, capacity, "physical_entropy=%s", h.physicalEntropy ? "yes" : "no"); break;
         case 5: n = snprintf(out, capacity, "condition=%u %s", static_cast<unsigned>(h.condition), mindConditionName(h.condition)); break;
         case 6: n = snprintf(out, capacity, "mode=%u %s", static_cast<unsigned>(h.mode), mindModeName(h.mode)); break;
-        case 7: n = snprintf(out, capacity, "target=%u %s", static_cast<unsigned>(h.target), mindTargetName(h.target)); break;
+        case 7:
+            mindTargetText(h.target, h.category, b, sizeof(b));
+            n = snprintf(out, capacity, "target=%u %s", static_cast<unsigned>(h.target), b);
+            break;
         case 8: n = snprintf(out, capacity, "visualization=%u %s", static_cast<unsigned>(h.viz), mindVizName(h.viz)); break;
         case 9: n = snprintf(out, capacity, "rate=%u", static_cast<unsigned>(h.rate)); break;
         case 10: n = snprintf(out, capacity, "window_samples=%lu", static_cast<unsigned long>(h.windowSamples)); break;
@@ -420,6 +474,16 @@ bool mindSummaryLine(const MindHeader& h, const MindSummary& s, MindEnd reason, 
         case 33: n = snprintf(out, capacity, "ended=%lu %s", static_cast<unsigned long>(reason), mindEndName(reason)); break;
         case 34: n = snprintf(out, capacity, "note=Scores are against ideal fair bits. Compare with a baseline"); break;
         case 35: n = snprintf(out, capacity, "note=from the same source. A small p is not evidence of a cause."); break;
+        // Added in firmware 0.14.0; a reader of older summaries finds them missing and takes 0.
+        case 36:
+            n = h.target == MindTarget::Category
+                    ? snprintf(out, capacity, "target_category=%u hits=%s", static_cast<unsigned>(h.category),
+                               u64text(s.categoryHits, a, sizeof(a)))
+                    : snprintf(out, capacity, "target_category=none");
+            break;
+        case 37:
+            n = snprintf(out, capacity, "assignment=%u %s", static_cast<unsigned>(h.assignment), mindAssignmentName(h.assignment));
+            break;
         default: return false;
     }
     (void)b;
@@ -461,8 +525,16 @@ bool MindRecordParser::line(const char* text) {
         if (!small(1)) return !(_bad = true);
         _record.mode = static_cast<MindMode>(v);
     } else if (strcmp(buffer, "target") == 0) {
-        if (!small(2)) return !(_bad = true);
+        if (!small(3)) return !(_bad = true);
         _record.target = static_cast<MindTarget>(v);
+    } else if (strcmp(buffer, "target_category") == 0) {
+        if (strcmp(value, "none") != 0) {
+            if (!small(kMindCategories - 1)) return !(_bad = true);
+            _record.category = static_cast<uint8_t>(v);
+        }
+    } else if (strcmp(buffer, "assignment") == 0) {
+        if (!small(2)) return !(_bad = true);
+        _record.assignment = static_cast<MindAssignment>(v);
     } else if (strcmp(buffer, "visualization") == 0) {
         if (!small(12)) return !(_bad = true);
         _record.viz = static_cast<MindViz>(v);
@@ -496,15 +568,16 @@ bool MindRecordParser::finish(MindRecord& out) const {
 }
 
 bool mindCsvHeader(char* out, size_t capacity) {
-    return fits(snprintf(out, capacity, "id,source,condition,mode,target,visualization,rate,samples,bits,ones,z,directed_z,ended"),
+    return fits(snprintf(out, capacity, "id,source,condition,assignment,mode,target,visualization,rate,samples,bits,ones,z,directed_z,ended"),
                 capacity);
 }
 
 bool mindCsvRow(const MindRecord& r, char* out, size_t capacity) {
-    char a[24], b[24], c[24];
-    return fits(snprintf(out, capacity, "%lu,%s,%s,%s,%s,%s,%u,%s,%s,%s,%.4f,%.4f,%s",
+    char a[24], b[24], c[24], t[16];
+    mindTargetText(r.target, r.category, t, sizeof(t));
+    return fits(snprintf(out, capacity, "%lu,%s,%s,%s,%s,%s,%s,%u,%s,%s,%s,%.4f,%.4f,%s",
                          static_cast<unsigned long>(r.experimentId), rngIdName(r.source), mindConditionName(r.condition),
-                         mindModeName(r.mode), mindTargetName(r.target), mindVizName(r.viz), static_cast<unsigned>(r.rate),
+                         mindAssignmentName(r.assignment), mindModeName(r.mode), t, mindVizName(r.viz), static_cast<unsigned>(r.rate),
                          u64text(r.samples, a, sizeof(a)), u64text(r.samples * 32u, b, sizeof(b)),
                          u64text(r.ones, c, sizeof(c)), r.z, r.directedZ, mindEndName(r.reason)),
                 capacity);

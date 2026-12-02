@@ -3,6 +3,7 @@
 // time it is loaded (RES-CFG-002).
 #pragma once
 
+#include "rc_mindfile.h"
 #include "rc_settings.h"
 
 namespace storage {
@@ -33,6 +34,11 @@ bool loadDeviceName(const uint8_t address[6], char* out, size_t capacity);
 // The number of the next Mindfield experiment: counted here, not on the card,
 // so that two cards never give two experiments the same number.
 uint32_t takeExperimentId();
+
+// Where the balanced assignment of Mindfield conditions stands, so that a
+// block of four runs is completed across restarts (RES-MIND-004).
+rc::MindBlock loadMindBlock();
+void saveMindBlock(const rc::MindBlock& block);
 
 // Radio start guard. Starting a radio draws a current surge; if the supply
 // cannot deliver it the board loses power and would restart into the same

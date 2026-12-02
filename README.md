@@ -19,7 +19,7 @@ sound, and a research platform for experiments with physical randomness
 ("Mindfield"). Switch it on, connect your headphones, press ON. Everything
 is on the touchscreen, and every screen has its own help page.
 
-Firmware 0.13.2 · [GPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md)
+Firmware 0.14.0 · [GPL-3.0-or-later](LICENSE) · [Changelog](CHANGELOG.md)
 
 ## Why you will like it
 

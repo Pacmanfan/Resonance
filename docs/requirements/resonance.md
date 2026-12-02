@@ -593,7 +593,8 @@ samples a second that does not depend on the display or on the user, and
 every sample SHALL be written unchanged to a binary file on the card, with a
 header that records the experiment number, source, its class and entropy
 state, rate, window length, planned length, condition, mode, target,
-visualization, seed of the software source, firmware version and the audio
+visualization, the category of a category target, how the condition was
+assigned, seed of the software source, firmware version and the audio
 that was running. Samples that could not be taken or stored SHALL be
 recorded as a gap with their number, and pauses as such. The file SHALL end
 with the totals and a checksum; a file without that end SHALL be recognised
@@ -601,14 +602,19 @@ as interrupted, read up to its last complete record and summarised as
 interrupted. Collecting SHALL allocate its memory only while an experiment
 runs, SHALL NOT run in or be waited for by the audio path, and SHALL refuse
 to start when the card has not the room. Experiment files SHALL be deleted
-only by an explicit action of the user.
+only by an explicit action of the user, confirmed by a second press. The
+samples of an experiment SHALL be exportable as text, one sample a line, with
+gaps and pauses in their place.
 
 ### RES-MIND-003 — Statistics
 
 One engine, independent of every picture, SHALL compute from the raw
 samples: bit balance with the proportion of ones, its standard score, a 95 %
 interval and a two-sided probability; for a directed experiment the score
-towards the target and its one-sided probability; the runs of identical bits
+towards the target and its one-sided probability - for a direction the bit
+balance with its sign, for a category (one of eight outcomes of a sample,
+from its three lowest bits) the count of that category against its share of
+one in eight; the runs of identical bits
 against expectation and their lengths; the distribution of byte values
 against a uniform one; the agreement of bits at lags of 1, 2, 8 and 32; and,
 over fixed windows, the scores, their mean, variance and largest value, the
@@ -622,8 +628,14 @@ small probability is not evidence of a cause.
 ### RES-MIND-004 — Experiments
 
 An experiment SHALL have a condition (baseline, meditation, control or sham)
-and a mode: directed, with a target chosen before collection starts, or
-open, with none. The target, the source and every other setting SHALL be
+and a mode: directed, with a target chosen before collection starts (more
+ones, more zeros, or one of eight categories), or open, with none. The
+condition SHALL be chosen by the user, or drawn by the device between
+meditation and control: at random for each run, or from balanced blocks of
+four runs with two of each in an order drawn at random, kept across
+restarts. A drawn condition SHALL be shown before its run starts and SHALL
+NOT be drawn again until a run has used it; the way it was assigned SHALL be
+recorded. A factory session MAY be chosen to start with the run. The target, the source and every other setting SHALL be
 fixed when the experiment starts and SHALL NOT be changeable until it has
 ended. Every experiment SHALL be kept and listed, whatever it shows; none
 SHALL be hidden or dropped. Summaries SHALL be exportable as one table.
@@ -649,13 +661,14 @@ SHALL NOT affect the sampling schedule.
 Mindfield SHALL be reached from one MINDFIELD entry on the ADV tab and SHALL
 have: a home screen; a source screen that shows each source's class, entropy
 state, rate and limitation and lets only an available source be chosen; a
-set-up screen for mode, target, condition, rate, length and picture, closed
-while an experiment runs; an active screen with the picture, the time, the
+set-up screen for mode, target, condition (or its draw), rate, length,
+picture and meditation session, closed while an experiment runs; an active screen with the picture, the time, the
 number of samples, whether it is being recorded, pause, resume and stop, and
 no score in figures; a result screen with the samples, the observed and the
 expected proportion, its interval, the scores and probabilities, the window
 figures with the corrected threshold, the comparison with the newest
-baseline of the same source, and how the experiment ended; and a history of
+baseline of the same source, and how the experiment ended, from which the
+experiment's samples can be written as text and the experiment deleted; and a history of
 the experiments on the card, newest first, from which any can be opened,
 played again through its picture, summarised if it was interrupted, and
 exported. No screen SHALL need text entry.

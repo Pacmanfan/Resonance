@@ -101,6 +101,24 @@ uint32_t takeExperimentId() {
     return id;
 }
 
+rc::MindBlock loadMindBlock() {
+    rc::MindBlock block;
+    Preferences prefs;
+    if (!prefs.begin(kNamespace, true)) return block;
+    block.order = prefs.getUChar("mf_border", 0);
+    block.used = prefs.getUChar("mf_bused", 4);
+    prefs.end();
+    return block;  // mindBlockNext() starts a new block from anything that makes no sense
+}
+
+void saveMindBlock(const rc::MindBlock& block) {
+    Preferences prefs;
+    if (!prefs.begin(kNamespace, false)) return;
+    prefs.putUChar("mf_border", block.order);
+    prefs.putUChar("mf_bused", block.used);
+    prefs.end();
+}
+
 bool radioStartKeepsFailing() { return readGuard() >= kRadioStartAttempts; }
 
 void markRadioStarting() {

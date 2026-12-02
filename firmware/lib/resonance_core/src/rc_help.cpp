@@ -149,7 +149,7 @@ const Topic kTopics[kHelpTopics] = {
      "Record a Baseline: the same length, doing nothing. Later runs are compared with it.\n"
      "\n"
      "# Sound\n"
-     "Mindfield starts no sound. Start a tone or a session first if you want one."},
+     "Mindfield starts no sound of its own. Choose a Session in the set-up, or start a tone or a session first, if you want one."},
     {"RNG SOURCE",
      "# The list\n"
      "Only a source that can be used is a button. The others say why they cannot.\n"
@@ -162,16 +162,23 @@ const Topic kTopics[kHelpTopics] = {
      "The kind of source, its highest rate, and whether its output is physical entropy. The source is written into every experiment."},
     {"EXPERIMENT",
      "# Mode\n"
-     "Open: you only watch. Directed: you choose a Target first, more ones or more zeros, and the result is counted towards it.\n"
+     "Open: you only watch. Directed: you choose a Target first and the result is counted towards it.\n"
+     "\n"
+     "# Target\n"
+     "More ones, more zeros, or one of eight categories: Category 1 to 8 should come up one time in eight. A category is the channel a River particle ends in.\n"
      "\n"
      "# Condition\n"
      "What you will be doing: Baseline (nothing), Meditation, Control (something else), Sham. It is recorded, not checked.\n"
+     "Random M/C and Balanced M/C let the device decide between meditation and control. START then reads DRAW CONDITION; the draw is shown, and the next START begins that run. A draw cannot be taken back. Balanced gives two of each in every four runs.\n"
      "\n"
      "# Rate and Length\n"
      "Samples a second, and how long. Longer runs can show smaller differences.\n"
      "\n"
      "# Picture\n"
      "Tap to go through the twelve.\n"
+     "\n"
+     "# Session\n"
+     "A meditation session that starts with the run, or None. Its name is written into the experiment.\n"
      "\n"
      "Nothing here can be changed once the experiment has started."},
     {"PICTURES",
@@ -193,6 +200,7 @@ const Topic kTopics[kHelpTopics] = {
      "\n"
      "# Buttons\n"
      "DONE closes the result and stops all sound. REPLAY plays the recorded numbers again through the picture.\n"
+     "On the second page: TEXT FILE writes every sample as a line of text to EXPORTS on the card, for a computer. DELETE removes this experiment from the card; press it twice. Exports already written stay.\n"
      "\n"
      "One result means little. Chance gives scores like these every day."},
     {"HISTORY",

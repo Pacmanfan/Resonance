@@ -208,21 +208,32 @@ when an experiment starts and returned when it ends. Measured: 20 000 of
 20 000 samples at 1000/s, no gaps; a run interrupted by a reset was read back
 to its last complete block (7424 samples) and summarised as interrupted.
 
-Not measured yet: collection while an MP3 streams over Bluetooth, and stream
-statistics while collecting — no headset was connected.
+With an MP3 streaming over Bluetooth (2026-11-23, firmware 0.13.0, headset
+connected, no picture drawn): two runs of three minutes at 1000 samples a
+second, each 180 000 of 180 000 samples with no gap, free memory at the
+lowest 27.2 kB, stream without a long gap. The first run had ten short
+dropouts of the file's sound (about 29 ms in all) between its 40th and 88th
+second, the second none; whether collecting caused them is not established.
+Not measured: the same with a picture on the screen, and longer runs.
 
 ### Files
 
 `/RESONANCE/MINDFIELD/EXPERIMENTS/Ennnnn.RMF` is the raw file; its format is
 documented in `firmware/lib/resonance_core/src/rc_mindfile.h`.
 `RESULTS/Ennnnn.TXT` is the summary in text, and `EXPORTS/SUMMARY.CSV` the
-table of all summaries. The device has no clock, so a file records the time
+table of all summaries. `EXPORTS/Ennnnn.CSV` (TEXT FILE on the result, or
+`mind text <id>`) holds the samples of one experiment as text, columns
+`n,value_hex,event`: one line a sample, numbered from 1, and lines
+`,,gap <lost>`, `,,paused`, `,,resumed` where they happened. DELETE on the
+result (pressed twice) or `mind delete <id>` removes an experiment's raw file
+and summary; exports already written stay, and SUMMARY.CSV lists the
+experiment until it is written again. The device has no clock, so a file records the time
 since the device started, not the date.
 
 ### Screens and pictures (0.12.0)
 
 ADV → MINDFIELD opens the home screen; from there the source, the set-up
-(mode, target, condition, rate, length, picture), START, the last result and
+(mode, target, condition, rate, length, picture, session), START, the last result and
 the history. Tapping the title goes back; leaving the active screen does not
 stop the experiment.
 
@@ -254,21 +265,45 @@ few seconds without a lost sample; replay, history paging, opening an older
 experiment and export worked. Free heap 94 kB with the screens idle, 80 kB
 at the lowest while collecting and drawing.
 
+### Targets, drawn conditions and sessions (0.14.0)
+
+- **Category target.** Besides more ones and more zeros a directed
+  experiment can favour one of eight categories. A sample's category is its
+  three lowest bits, the lowest the most significant — the channel a River
+  or Waterfall particle ends in — so each is expected one time in eight. The
+  score towards the target is the count of that category against a binomial
+  with p = 1/8; the bit statistics are unchanged. Raw header byte 84 holds
+  the category; the summary has `target=3 Category n` and
+  `target_category=<0..7> hits=<count>`.
+- **Drawn conditions.** The Condition setting goes on from Sham to
+  *Random M/C* and *Balanced M/C*. Then START reads DRAW CONDITION: the
+  device draws meditation or control with the chip's hardware generator,
+  shows it ("Drawn: meditation"), and START MEDITATION / START CONTROL
+  begins that run. Random draws each run on its own; Balanced takes the next
+  run of a block of four — two of each in one of the six possible orders —
+  kept in the device's settings memory, so a block is completed across
+  restarts. A draw waits until a run has used it and cannot be drawn again
+  in between; a restart forgets a waiting draw (for Balanced its place in
+  the block is used). Header byte 85 and the summary line `assignment=`
+  record Chosen, Random or Balanced.
+- **Session.** The set-up's last row chooses a factory session that starts,
+  at its own length, together with the run; its name is recorded as the
+  audio of the experiment. If the experiment cannot start, the session is
+  stopped again.
+
+Host-tested (test_mindstats, test_mindfile, test_mindviz); **not yet run on
+the board.**
+
 ### Not built, or not verified
 
 - **Not seen by a person:** every screen and picture. Layout was checked by
   listing buttons and label widths, not by eye.
-- **Not measured:** collection and drawing while an MP3 streams over
-  Bluetooth (no headset was connected), and runs longer than a minute.
-- Targets other than more ones / more zeros (a favoured category).
-- Randomised or counterbalanced ordering of conditions: the condition is
-  chosen by hand and recorded.
-- Choosing a session from the Mindfield set-up: start the session on SESS
-  first; the experiment records which was running.
-- Deleting an experiment on the device: files are removed with the card in
-  a computer.
-- Export of raw samples as text: the raw file is binary (documented) and the
-  table export holds the summaries.
+- **Not measured:** drawing a picture while an MP3 streams over Bluetooth,
+  and runs with audio longer than three minutes.
+- **Not yet run on the board:** the 0.14.0 additions above, text export and
+  delete. Writing a long run as text takes seconds and holds the screen.
+- A balanced block covers meditation and control only; baseline and sham
+  runs are chosen by hand.
 - Opening an old experiment recomputes it from the raw file, which takes
   about four seconds per megabyte and holds the screen meanwhile.
 - A pattern picture starts again from empty if its screen is left and
@@ -280,7 +315,9 @@ at the lowest while collecting and drawing.
 `mind`, `mind sources`, `mind start <source> <rate> <seconds>
 [open|ones|zeros] [baseline|meditation|control|sham] [seed]`, `mind pause`,
 `mind resume`, `mind stop`, `mind list`, `mind recover`, `mind export`,
-`mind replay <id>`, `mind bench <source>`.
+`mind text <id>`, `mind delete <id>`, `mind replay <id>`,
+`mind bench <source>`. The target of `mind start` may also be `cat1` to
+`cat8`.
 
 ### External generator: expected interface
 

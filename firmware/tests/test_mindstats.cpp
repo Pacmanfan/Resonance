@@ -110,6 +110,53 @@ TEST(the_target_decides_the_sign_and_nothing_else) {
     CHECK(ones.chi2Bytes == open.chi2Bytes && ones.runs == zeros.runs);
 }
 
+TEST(a_category_target_counts_its_share_of_one_in_eight) {
+    // Every sample in category 5: all hits.
+    uint32_t five = 0;
+    while (mindCategory(five) != 5) ++five;
+    MindStats stats;
+    stats.begin(10, MindTarget::Category, 5);
+    for (int i = 0; i < 64; ++i) stats.add(five);
+    MindSummary s;
+    stats.summary(s);
+    CHECK(s.categoryHits == 64 && stats.category() == 5);
+    CHECK_NEAR(s.directedZ, (64.0 - 8.0) / sqrt(64.0 * 7.0 / 64.0), 1e-9);
+    CHECK(s.pDirected < 1e-50);
+    // Each category exactly once in eight: no deviation.
+    stats.begin(10, MindTarget::Category, 2);
+    for (int round = 0; round < 50; ++round) {
+        for (uint32_t v = 0; v < 8; ++v) stats.add(v);
+    }
+    stats.summary(s);
+    CHECK(s.categoryHits == 50);
+    CHECK_NEAR(s.directedZ, 0.0, 1e-12);
+    CHECK_NEAR(s.pDirected, 0.5, 1e-12);
+    // Never hit: a large negative score, nothing to report.
+    stats.begin(10, MindTarget::Category, 2);
+    for (int i = 0; i < 64; ++i) stats.add(five);
+    stats.summary(s);
+    CHECK(s.categoryHits == 0 && s.directedZ < -2.0 && s.pDirected > 0.97);
+    // The bit statistics do not depend on the target.
+    MindStats open;
+    open.begin(10, MindTarget::None);
+    for (int i = 0; i < 64; ++i) open.add(five);
+    MindSummary o;
+    open.summary(o);
+    CHECK(o.ones == s.ones && o.z == s.z && o.runs == s.runs && o.categoryHits == 0 && o.directedZ == 0.0);
+    // A category is ignored without a category target, and an impossible one is refused.
+    stats.begin(10, MindTarget::MoreOnes, 6);
+    CHECK(stats.category() == 0);
+    stats.begin(10, MindTarget::Category, 9);
+    CHECK(stats.category() == 0);
+}
+
+TEST(categories_are_equally_likely) {
+    uint32_t counts[kMindCategories] = {};
+    for (uint32_t v = 0; v < 4096; ++v) ++counts[mindCategory(v)];
+    for (uint32_t c : counts) CHECK(c == 512);
+    CHECK(mindCategory(1) == 4 && mindCategory(4) == 1 && mindCategory(2) == 2 && mindCategory(7) == 7);
+}
+
 TEST(run_lengths_of_a_repeating_pattern) {
     // From the least significant bit: sixteen ones, then sixteen zeros.
     const MindSummary s = run([](uint32_t) { return 0x0000FFFFu; }, 50);

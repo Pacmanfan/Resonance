@@ -9,6 +9,7 @@
 // are on the result screen, with what was expected beside them.
 #include <Arduino.h>
 
+#include "rc_session.h"
 #include "theme.h"
 #include "ui.h"
 
@@ -49,6 +50,18 @@ const char* lengthName(uint16_t seconds, char* buffer, size_t capacity) {
     return buffer;
 }
 
+// The condition as the set-up states it: chosen, or how it will be drawn.
+const char* conditionText(const Mind& m) {
+    if (m.plan == 1) return "Random M/C";
+    if (m.plan == 2) return "Balanced M/C";
+    return rc::mindConditionName(m.condition);
+}
+
+const char* sessionText(uint8_t session) {
+    if (session == 0 || session > rc::factorySessionCount()) return "None";
+    return rc::factorySession(static_cast<uint8_t>(session - 1)).name;
+}
+
 }  // namespace
 
 // ---- screens -------------------------------------------------------------------
@@ -75,12 +88,17 @@ void Ui::drawMindHome() {
     label(source.physical ? "Physical entropy: yes" : (source.available ? "Entropy: not established" : "Not available"),
           8, kTop + 53, source.physical ? kTeal : kWarning, kFontSmall);
     addButton(8, kTop + 72, 224, 32, "SET UP EXPERIMENT", kAction + 1);
-    addButton(8, kTop + 108, 224, 36, busy ? "SHOW EXPERIMENT" : "START", kAction + 2);
+    // A drawn condition is named on the button that starts its run.
+    if (busy) snprintf(_mindLabel[1], sizeof(_mindLabel[1]), "SHOW EXPERIMENT");
+    else if (m.drawn) snprintf(_mindLabel[1], sizeof(_mindLabel[1]), "START %s", m.drawnCondition == rc::MindCondition::Control ? "CONTROL" : "MEDITATION");
+    else snprintf(_mindLabel[1], sizeof(_mindLabel[1]), "%s", m.plan != 0 ? "DRAW CONDITION" : "START");
+    addButton(8, kTop + 108, 224, 36, _mindLabel[1], kAction + 2);
     addButton(8, kTop + 148, 110, 28, "RESULT", kAction + 3);
     addButton(122, kTop + 148, 110, 28, "HISTORY", kAction + 4);
     // What START will run, on two short lines.
-    char text[40], length[16];
-    snprintf(text, sizeof(text), "%s, %s", m.directed ? rc::mindTargetName(m.target) : "Open", rc::mindConditionName(m.condition));
+    char text[40], length[16], target[16];
+    rc::mindTargetText(m.target, m.category, target, sizeof(target));
+    snprintf(text, sizeof(text), "%s, %s", m.directed ? target : "Open", conditionText(m));
     label(text, 8, kTop + 180, kTextDim, kFontSmall);
     snprintf(text, sizeof(text), "%u a second, %s", static_cast<unsigned>(kMindRates[m.rateIndex % kMindRateCount]),
              lengthName(kMindSeconds[m.secondsIndex % kMindSecondsCount], length, sizeof(length)));
@@ -123,24 +141,25 @@ void Ui::drawMindSource() {
 // Each setting is one button that shows its value; a tap takes the next.
 void Ui::drawMindSetup() {
     Mind& m = _adv.mind;
-    static const char* const kNames[] = {"Mode", "Target", "Condition", "Rate", "Length", "Picture"};
+    static const char* const kNames[] = {"Mode", "Target", "Condition", "Rate", "Length", "Picture", "Session"};
+    constexpr uint8_t kRows = sizeof(kNames) / sizeof(kNames[0]);
     char length[16];
     snprintf(_advLabel[0], sizeof(_advLabel[0]), "%s", m.directed ? "Directed" : "Open");
-    snprintf(_advLabel[1], sizeof(_advLabel[1]), "%s", m.directed ? rc::mindTargetName(m.target) : "none");
-    snprintf(_advLabel[2], sizeof(_advLabel[2]), "%s", rc::mindConditionName(m.condition));
+    rc::mindTargetText(m.target, m.category, _advLabel[1], sizeof(_advLabel[1]));
+    snprintf(_advLabel[2], sizeof(_advLabel[2]), "%s", conditionText(m));
     snprintf(_advLabel[3], sizeof(_advLabel[3]), "%u a second", static_cast<unsigned>(kMindRates[m.rateIndex % kMindRateCount]));
     snprintf(_advLabel[4], sizeof(_advLabel[4]), "%s", lengthName(kMindSeconds[m.secondsIndex % kMindSecondsCount], length, sizeof(length)));
     snprintf(_advLabel[5], sizeof(_advLabel[5]), "%s", rc::mindVizName(m.viz));
-    for (uint8_t i = 0; i < 6; ++i) {
-        const int16_t y = static_cast<int16_t>(kTop + 4 + i * 33);
-        label(kNames[i], 8, y + 8, kTextDim, kFontSmall);
+    snprintf(_advLabel[6], sizeof(_advLabel[6]), "%s", sessionText(m.session));
+    for (uint8_t i = 0; i < kRows; ++i) {
+        const int16_t y = static_cast<int16_t>(kTop + 3 + i * 30);
+        label(kNames[i], 8, y + 7, kTextDim, kFontSmall);
         // An open experiment has no target to choose.
-        if (i == 1 && !m.directed) label("none (open)", 92, y + 8, kTextDim, kFontSmall);
-        else addButton(88, y, 146, 28, _advLabel[i], static_cast<uint8_t>(kAction + i));
+        if (i == 1 && !m.directed) label("none (open)", 92, y + 7, kTextDim, kFontSmall);
+        else addButton(86, y, 148, 26, _advLabel[i], static_cast<uint8_t>(kAction + i));
     }
-    label(scorePicture(m.viz) ? "Shows the measured score." : "A pattern, not a score.", 8, kTop + 204,
+    label(scorePicture(m.viz) ? "Picture: the measured score." : "Picture: a pattern, not a score.", 8, kTop + 216,
           kTextDim, kFontSmall);
-    label("Fixed when the run starts.", 8, kTop + 220, kTextDim, kFontSmall);
 }
 
 void Ui::drawMindRun() {
@@ -194,16 +213,17 @@ void Ui::drawMindResult() {
                                               : (h.sourceClass == rc::RngClass::SoftwareControl ? "Software control, not random"
                                                                                                 : "Entropy not established"));
         line(h.physicalEntropy ? kTeal : kWarning);
-        if (h.mode == rc::MindMode::Directed) snprintf(text, sizeof(text), "%s, %s", rc::mindConditionName(h.condition),
-                                                       h.target == rc::MindTarget::MoreOnes ? "more ones" : "more zeros");
-        else snprintf(text, sizeof(text), "%s, open", rc::mindConditionName(h.condition));
+        char target[16];
+        rc::mindTargetText(h.target, h.category, target, sizeof(target));
+        if (h.mode == rc::MindMode::Directed) snprintf(text, sizeof(text), "%s%s, %s", rc::mindConditionName(h.condition),
+                                                       h.assignment != rc::MindAssignment::Chosen ? " (drawn)" : "", target);
+        else snprintf(text, sizeof(text), "%s%s, open", rc::mindConditionName(h.condition),
+                      h.assignment != rc::MindAssignment::Chosen ? " (drawn)" : "");
         line(kText);
         snprintf(text, sizeof(text), "%lu samples, %u a second", static_cast<unsigned long>(s.samples), static_cast<unsigned>(h.rate));
         line(kTextDim);
-        snprintf(text, sizeof(text), "Ones %.5f", s.proportion);
+        snprintf(text, sizeof(text), "Ones %.5f (chance 0.5)", s.proportion);
         line(kText);
-        snprintf(text, sizeof(text), "Chance expects 0.50000");
-        line(kTextDim);
         snprintf(text, sizeof(text), "95%%: %.5f to %.5f", s.ciLow, s.ciHigh);
         line(kTextDim);
         snprintf(text, sizeof(text), "z %+.2f   p %.3f", s.z, s.pTwoSided);
@@ -211,6 +231,12 @@ void Ui::drawMindResult() {
         if (h.mode == rc::MindMode::Directed) {
             snprintf(text, sizeof(text), "To target %+.2f   p %.3f", s.directedZ, s.pDirected);
             line(kText);
+            if (h.target == rc::MindTarget::Category) {
+                // The share of the chosen category, against 1 in 8.
+                snprintf(text, sizeof(text), "In category %.4f / 0.125",
+                         s.samples != 0 ? static_cast<double>(s.categoryHits) / static_cast<double>(s.samples) : 0.0);
+                line(kTextDim);
+            }
         }
         snprintf(text, sizeof(text), "%s, %s", rc::mindEndName(m.reason), m.recorded ? "on the card" : "NOT recorded");
         line(m.recorded ? kTextDim : kWarning);
@@ -242,6 +268,12 @@ void Ui::drawMindResult() {
         }
         snprintf(text, sizeof(text), "Chance gives such scores.");
         line(kTextDim);
+        if (m.message[0] != '\0') label(m.message, 8, y, kWarning, kFontSmall);  // one line
+        // The files of a recorded experiment: its samples as text, or gone.
+        if (m.recorded && m.state != 1 && m.state != 2) {
+            addButton(8, kTop + 174, 108, 28, "TEXT FILE", kAction + 3);
+            addButton(124, kTop + 174, 108, 28, _mindConfirm ? "SURE? TAP" : "DELETE", kAction + 4);
+        }
     }
     addButton(8, kTop + 208, 70, 30, "DONE", kAction);
     snprintf(_advLabel[0], sizeof(_advLabel[0]), "MORE %u/2", static_cast<unsigned>(_resultPage + 1));
@@ -289,6 +321,7 @@ void Ui::onMindButton(uint8_t id) {
                 openSub(Sub::MindSetup);
             } else if (n == 2) {
                 if (busy) openSub(Sub::MindRun);
+                else if (m.plan != 0 && !m.drawn) _pending = Event::MindDraw;  // drawn and shown first; the next press starts
                 else _pending = Event::MindStart;  // the application opens the active screen when it has started
             } else if (n == 3) {
                 openSub(Sub::MindResult);
@@ -311,14 +344,31 @@ void Ui::onMindButton(uint8_t id) {
             return;
         case Sub::MindSetup: {
             const uint16_t maxRate = m.sources[m.source < kMindSources ? m.source : 0].maxRate;
-            if (n == 0) m.directed = !m.directed;
-            else if (n == 1) m.target = m.target == rc::MindTarget::MoreOnes ? rc::MindTarget::MoreZeros : rc::MindTarget::MoreOnes;
-            else if (n == 2) m.condition = static_cast<rc::MindCondition>((static_cast<uint8_t>(m.condition) + 1) % 4);
+            if (n == 0) {
+                m.directed = !m.directed;
+            } else if (n == 1) {
+                // More ones, more zeros, then each of the eight categories.
+                if (m.target == rc::MindTarget::MoreOnes) m.target = rc::MindTarget::MoreZeros;
+                else if (m.target == rc::MindTarget::MoreZeros) m.target = rc::MindTarget::Category, m.category = 0;
+                else if (m.target == rc::MindTarget::Category && m.category + 1 < rc::kMindCategories) ++m.category;
+                else m.target = rc::MindTarget::MoreOnes, m.category = 0;
+            } else if (n == 2) {
+                // Baseline, meditation, control, sham, then drawn at random, then balanced.
+                if (m.plan == 0 && m.condition != rc::MindCondition::Sham) {
+                    m.condition = static_cast<rc::MindCondition>(static_cast<uint8_t>(m.condition) + 1);
+                } else if (m.plan < 2) {
+                    ++m.plan;
+                } else {
+                    m.plan = 0;
+                    m.condition = rc::MindCondition::Baseline;
+                }
+            }
             else if (n == 3) {
                 m.rateIndex = static_cast<uint8_t>((m.rateIndex + 1) % kMindRateCount);
                 if (kMindRates[m.rateIndex] > maxRate) m.rateIndex = 0;
             } else if (n == 4) m.secondsIndex = static_cast<uint8_t>((m.secondsIndex + 1) % kMindSecondsCount);
             else if (n == 5) m.viz = static_cast<rc::MindViz>(static_cast<uint8_t>(m.viz) % 12 + 1);
+            else if (n == 6) m.session = static_cast<uint8_t>((m.session + 1) % (rc::factorySessionCount() + 1));
             drawContent();
             return;
         }
@@ -327,6 +377,8 @@ void Ui::onMindButton(uint8_t id) {
             else if (n == 1) _pending = Event::MindStop;
             return;
         case Sub::MindResult:
+            // Anything but a second DELETE takes the first one back.
+            if (n != 4) _mindConfirm = false;
             if (n == 0) {
                 _pending = Event::MindDone;
                 openSub(Sub::Mind);
@@ -334,7 +386,18 @@ void Ui::onMindButton(uint8_t id) {
                 _pending = Event::MindReplay;
             } else if (n == 2) {
                 _resultPage = static_cast<uint8_t>((_resultPage + 1) % 2);
+                m.message = "";
                 drawContent();
+            } else if (n == 3 && m.recorded && !busy) {
+                _pending = Event::MindText;
+            } else if (n == 4 && m.recorded && !busy) {
+                if (!_mindConfirm) {
+                    _mindConfirm = true;
+                    drawContent();
+                } else {
+                    _mindConfirm = false;
+                    _pending = Event::MindDelete;  // the application deletes, then opens the Mindfield home
+                }
             }
             return;
         case Sub::MindHistory:
@@ -365,6 +428,10 @@ void Ui::showMindRun() {
 
 void Ui::showMindResult() {
     if (mindSub()) openSub(Sub::MindResult);
+}
+
+void Ui::openMindHome() {
+    if (mindSub()) openSub(Sub::Mind);
 }
 
 void Ui::mindPauseChanged() {

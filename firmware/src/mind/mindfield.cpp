@@ -19,6 +19,7 @@ const char kResultFormat[] = "/RESONANCE/MINDFIELD/RESULTS/E%05lu.TXT";
 const char kRawDir[] = "/RESONANCE/MINDFIELD/EXPERIMENTS";
 const char kResultDir[] = "/RESONANCE/MINDFIELD/RESULTS";
 const char kCsvPath[] = "/RESONANCE/MINDFIELD/EXPORTS/SUMMARY.CSV";
+const char kTextFormat[] = "/RESONANCE/MINDFIELD/EXPORTS/E%05lu.CSV";
 
 constexpr uint32_t kRing = 512;      // samples between the sampler and the main loop
 constexpr uint16_t kBlock = 128;     // samples in one record of the raw file
@@ -314,6 +315,8 @@ bool start(const Setup& setup, const Context& context) {
     h.condition = setup.condition;
     h.mode = setup.mode;
     h.target = setup.target;
+    h.category = setup.target == rc::MindTarget::Category ? setup.category : 0;
+    h.assignment = setup.assignment;
     h.viz = setup.viz;
     h.audioOn = context.audioOn;
     h.rate = setup.rate;
@@ -328,7 +331,7 @@ bool start(const Setup& setup, const Context& context) {
         rngsources::software().setSeed(setup.seed);
         h.seed = setup.seed;
     }
-    if (!rc::isValidMindHeader(h)) return (messageNow = "A directed experiment needs a target; an open one has none"), false;
+    if (!rc::isValidMindHeader(h)) return (messageNow = "These settings do not make an experiment"), false;
 
     // Room on the card for the whole run, and some to spare.
     const sdcard::Info card = sdcard::info();
@@ -350,7 +353,7 @@ bool start(const Setup& setup, const Context& context) {
     r->source = &source;
     r->rate = setup.rate;
     r->planned = static_cast<uint32_t>(setup.rate) * setup.seconds;
-    r->stats.begin(h.windowSamples, h.target);
+    r->stats.begin(h.windowSamples, h.target, h.category);
     r->writer.begin();
     h.startUptimeMs = millis();
     if (card.mounted) {
@@ -456,7 +459,7 @@ bool replayStart(uint32_t id) {
         return (messageNow = "No raw file for this experiment"), false;
     }
     headerNow = p->reader.header();
-    p->stats.begin(headerNow.windowSamples, headerNow.target);
+    p->stats.begin(headerNow.windowSamples, headerNow.target, headerNow.category);
     playback = p;
     liveNow = Live();
     liveNow.id = id;
@@ -546,7 +549,7 @@ bool replay(uint32_t id, rc::MindFileVisitor* visitor, rc::MindHeader& headerOut
     bool ok = file.read(buffer, rc::kMindHeaderBytes) == static_cast<int>(rc::kMindHeaderBytes) &&
               reader.feed(buffer, rc::kMindHeaderBytes);
     if (ok) {
-        stats->begin(reader.header().windowSamples, reader.header().target);
+        stats->begin(reader.header().windowSamples, reader.header().target, reader.header().category);
         for (;;) {
             const int got = file.read(buffer, sizeof(buffer));
             if (got <= 0) break;
@@ -606,6 +609,78 @@ bool exportCsv(uint8_t* rows) {
     }
     file.close();
     if (rows != nullptr) *rows = written;
+    return ok;
+}
+
+namespace {
+// Samples as text, buffered so that the card is written in pieces.
+struct TextOut final : rc::MindFileVisitor {
+    fs::File* file = nullptr;
+    uint32_t count = 0;
+    bool ok = true;
+    char buffer[512];
+    size_t fill = 0;
+    void put(const char* text, int length) {
+        if (!ok || length <= 0) return;
+        if (fill + static_cast<size_t>(length) > sizeof(buffer)) flush();
+        memcpy(buffer + fill, text, static_cast<size_t>(length));
+        fill += static_cast<size_t>(length);
+    }
+    void flush() {
+        if (ok && fill != 0) ok = file->write(reinterpret_cast<const uint8_t*>(buffer), fill) == fill;
+        fill = 0;
+    }
+    void onSample(uint32_t value) override {
+        char line[24];
+        put(line, snprintf(line, sizeof(line), "%lu,%08lx,\n", static_cast<unsigned long>(++count), static_cast<unsigned long>(value)));
+    }
+    void onGap(uint32_t lost) override {
+        char line[32];
+        put(line, snprintf(line, sizeof(line), ",,gap %lu\n", static_cast<unsigned long>(lost)));
+    }
+    void onPause(bool resumed) override { put(resumed ? ",,resumed\n" : ",,paused\n", resumed ? 10 : 9); }
+};
+}  // namespace
+
+void textPath(uint32_t id, char* out, size_t capacity) { pathOf(kTextFormat, id, out, capacity); }
+
+bool exportText(uint32_t id, uint32_t* samples) {
+    if (samples != nullptr) *samples = 0;
+    if (run != nullptr || playback != nullptr) return (messageNow = "An experiment is running"), false;
+    char raw[56], path[56];
+    pathOf(kRawFormat, id, raw, sizeof(raw));
+    if (!sdcard::exists(raw)) return (messageNow = "No raw file for this experiment"), false;
+    textPath(id, path, sizeof(path));
+    fs::File file = sdcard::openForWrite(path);
+    if (!file) return (messageNow = "Could not write to the card"), false;
+    TextOut out;
+    out.file = &file;
+    static const char kHead[] = "n,value_hex,event\n";
+    out.put(kHead, static_cast<int>(sizeof(kHead) - 1));
+    rc::MindHeader h;
+    rc::MindSummary s;
+    const bool read = replay(id, &out, h, s, nullptr);
+    out.flush();
+    file.close();
+    if (!read || !out.ok) {
+        sdcard::remove(path);
+        return (messageNow = read ? "Could not write to the card" : "The raw file could not be read"), false;
+    }
+    if (samples != nullptr) *samples = out.count;
+    messageNow = "";
+    return true;
+}
+
+bool remove(uint32_t id) {
+    if (run != nullptr || playback != nullptr) return (messageNow = "Not while an experiment runs"), false;
+    char raw[56], result[56];
+    pathOf(kRawFormat, id, raw, sizeof(raw));
+    pathOf(kResultFormat, id, result, sizeof(result));
+    const bool hasRaw = sdcard::exists(raw), hasResult = sdcard::exists(result);
+    if (!hasRaw && !hasResult) return (messageNow = "No such experiment on the card"), false;
+    const bool ok = (!hasRaw || sdcard::remove(raw)) && (!hasResult || sdcard::remove(result));
+    if (liveNow.state == State::Finished && liveNow.id == id) liveNow = Live();
+    messageNow = ok ? "" : "Could not delete every file";
     return ok;
 }
 

@@ -5,6 +5,7 @@
 // itself is off until the user turns it on (RES-CFG-003).
 #include <Arduino.h>
 #include <esp_heap_caps.h>
+#include <esp_random.h>
 
 #include "gui/display.h"
 #include "gui/ui.h"
@@ -1283,7 +1284,7 @@ void mindCommand(const char* arguments) {
                           static_cast<unsigned>(source.maxRate()), source.status());
         }
     } else if (strncmp(arguments, "start ", 6) == 0) {
-        // mind start <source> <rate> <seconds> [open|ones|zeros] [baseline|meditation|control|sham] [seed]
+        // mind start <source> <rate> <seconds> [open|ones|zeros|cat1..cat8] [baseline|meditation|control|sham] [seed]
         unsigned source = 0, rate = 100, seconds = 60;
         unsigned long seed = 1;
         char target[10] = "open", condition[12] = "baseline";
@@ -1296,6 +1297,10 @@ void mindCommand(const char* arguments) {
         setup.viz = rc::MindViz::None;
         if (strcmp(target, "ones") == 0) setup.target = rc::MindTarget::MoreOnes;
         else if (strcmp(target, "zeros") == 0) setup.target = rc::MindTarget::MoreZeros;
+        else if (strncmp(target, "cat", 3) == 0 && target[3] >= '1' && target[3] <= '8' && target[4] == '\0') {
+            setup.target = rc::MindTarget::Category;
+            setup.category = static_cast<uint8_t>(target[3] - '1');
+        }
         setup.mode = setup.target == rc::MindTarget::None ? rc::MindMode::Open : rc::MindMode::Directed;
         if (strcmp(condition, "meditation") == 0) setup.condition = rc::MindCondition::Meditation;
         else if (strcmp(condition, "control") == 0) setup.condition = rc::MindCondition::Control;
@@ -1328,6 +1333,21 @@ void mindCommand(const char* arguments) {
         uint8_t rows = 0;
         const bool ok = mindfield::exportCsv(&rows);
         Serial.printf("MIND export %s, %u row(s)\n", ok ? "written" : "FAILED", static_cast<unsigned>(rows));
+    } else if (strncmp(arguments, "text ", 5) == 0) {
+        const uint32_t id = strtoul(arguments + 5, nullptr, 10);
+        uint32_t samples = 0;
+        char path[64];
+        mindfield::textPath(id, path, sizeof(path));
+        const uint32_t t0 = millis();
+        const bool ok = mindfield::exportText(id, &samples);
+        Serial.printf("MIND text %s: %s, %lu sample(s), %lu ms%s%s\n", ok ? "written" : "FAILED", path,
+                      static_cast<unsigned long>(samples), static_cast<unsigned long>(millis() - t0),
+                      ok ? "" : ", ", ok ? "" : mindfield::message());
+    } else if (strncmp(arguments, "delete ", 7) == 0) {
+        const uint32_t id = strtoul(arguments + 7, nullptr, 10);
+        const bool ok = mindfield::remove(id);
+        Serial.printf("MIND delete %lu: %s%s%s\n", static_cast<unsigned long>(id), ok ? "deleted" : "FAILED",
+                      ok ? "" : ", ", ok ? "" : mindfield::message());
     } else if (strncmp(arguments, "replay ", 7) == 0) {
         static rc::MindHeader h;
         static rc::MindSummary s;
@@ -1372,7 +1392,7 @@ void mindCommand(const char* arguments) {
                       static_cast<unsigned long>(total / 2000), static_cast<unsigned long>(worst), s.proportion, s.z,
                       s.runsZ, s.chi2Z, s.autocorr[0], s.autocorrZ[0], s.autocorrZ[3]);
     } else {
-        Serial.println("MIND ? (mind | mind sources | mind start <source> <rate> <seconds> [open|ones|zeros] [baseline|meditation|control|sham] [seed] | mind stop | mind pause | mind resume | mind list | mind recover | mind export | mind replay <id> | mind bench <source>)");
+        Serial.println("MIND ? (mind | mind sources | mind start <source> <rate> <seconds> [open|ones|zeros|cat1..cat8] [baseline|meditation|control|sham] [seed] | mind stop | mind pause | mind resume | mind list | mind recover | mind export | mind text <id> | mind delete <id> | mind replay <id> | mind bench <source>)");
     }
 }
 
@@ -1468,19 +1488,36 @@ void startMindFromScreen() {
     gui::Mind& mind = advanced.mind;
     mindfield::Setup setup;
     setup.source = mind.source;
-    setup.condition = mind.condition;
+    // A drawn condition is used once; a plan with no draw yet draws first
+    // (the screen asks for that), so a run is never started on a condition
+    // the participant was not shown.
+    if (mind.plan != 0 && !mind.drawn) return;
+    setup.condition = mind.plan != 0 ? mind.drawnCondition : mind.condition;
+    setup.assignment = mind.plan == 1 ? rc::MindAssignment::Random
+                       : (mind.plan == 2 ? rc::MindAssignment::Balanced : rc::MindAssignment::Chosen);
     setup.mode = mind.directed ? rc::MindMode::Directed : rc::MindMode::Open;
     setup.target = mind.directed ? mind.target : rc::MindTarget::None;
+    setup.category = mind.category;
     setup.viz = mind.viz;
     setup.rate = gui::kMindRates[mind.rateIndex % gui::kMindRateCount];
     setup.seconds = gui::kMindSeconds[mind.secondsIndex % gui::kMindSecondsCount];
     setup.seed = millis() | 1u;  // software source: a different run each time, and recorded
+    // The meditation session chosen in the set-up starts first, at its own
+    // length, so that the experiment records it as the audio of the run.
+    const bool withSession = mind.session != 0 && mind.session <= rc::factorySessionCount();
+    if (withSession) startCustomSession(rc::factorySession(static_cast<uint8_t>(mind.session - 1)));
     if (mindfield::start(setup, mindContext())) {
+        if (mind.plan != 0) mind.drawn = false;  // used
         mind.shownViz = mind.viz;
         mind.message = mindfield::message();
         syncMind();
         screen().showMindRun();
     } else {
+        if (withSession) {
+            session.reset();
+            audio.setSessionGain(1.0f);
+            setAudio(false);
+        }
         mind.message = mindfield::message();
         screen().refreshAdvanced();
     }
@@ -1559,6 +1596,61 @@ void mindEvent(gui::Event event) {
             static char text[40];
             snprintf(text, sizeof(text), "Recovered %u cut-off run(s)", static_cast<unsigned>(mindfield::recover()));
             mind.historyCount = mindfield::list(mind.historySkip, mind.history, gui::kMindPage, &mind.historyTotal);
+            mind.message = text;
+            screen().refreshAdvanced();
+            break;
+        }
+        case gui::Event::MindDraw: {
+            // The hardware generator, with the radio on (RES-MIND-004). The
+            // result is shown, and stays until a run has used it.
+            if (mind.drawn || mind.plan == 0) break;
+            const uint32_t random = esp_random();
+            if (mind.plan == 1) {
+                mind.drawnCondition = rc::mindDrawCondition(random);
+            } else {
+                rc::MindBlock block = storage::loadMindBlock();
+                mind.drawnCondition = rc::mindBlockNext(block, random);
+                storage::saveMindBlock(block);
+            }
+            mind.drawn = true;
+            mind.message = mind.drawnCondition == rc::MindCondition::Control ? "Drawn: control. Press START when ready."
+                                                                              : "Drawn: meditation. Press START when ready.";
+            Serial.printf("MIND drawn: %s (%s)\n", rc::mindConditionName(mind.drawnCondition), mind.plan == 1 ? "random" : "balanced");
+            screen().refreshAdvanced();
+            break;
+        }
+        case gui::Event::MindDelete: {
+            static char text[40];
+            if (mind.header == nullptr) break;
+            const uint32_t id = mind.header->experimentId;
+            if (mindfield::remove(id)) {
+                snprintf(text, sizeof(text), "Experiment #%lu deleted", static_cast<unsigned long>(id));
+                Serial.printf("MIND delete %lu: deleted on the screen\n", static_cast<unsigned long>(id));
+                mind.header = nullptr;
+                mind.summary = nullptr;
+                mind.recorded = false;
+                mind.baseline = rc::MindComparison();
+                mind.message = text;
+                screen().openMindHome();
+            } else {
+                mind.message = mindfield::message();
+                screen().refreshAdvanced();
+            }
+            break;
+        }
+        case gui::Event::MindText: {
+            static char text[48];
+            if (mind.header == nullptr) break;
+            const uint32_t id = mind.header->experimentId;
+            // Seconds for a long run: say so before the screen stands still.
+            mind.message = "Writing the samples as text...";
+            screen().refreshAdvanced();
+            uint32_t samples = 0;
+            if (mindfield::exportText(id, &samples)) {
+                snprintf(text, sizeof(text), "Saved EXPORTS/E%05lu.CSV", static_cast<unsigned long>(id));
+            } else {
+                snprintf(text, sizeof(text), "%s", mindfield::message());
+            }
             mind.message = text;
             screen().refreshAdvanced();
             break;

@@ -28,7 +28,9 @@
 //    56  char[24] name of the session running at the start, NUL-padded, or empty
 //    80  u16      primary frequency x 10 Hz at the start
 //    82  u16      beat frequency x 10 Hz at the start
-//    84  u8[8]    reserved, zero
+//    84  u8       category of a category target (0..7), else 0
+//    85  u8       how the condition was assigned (rc::MindAssignment)
+//    86  u8[6]    reserved, zero
 //    92  u32      CRC-32 of bytes 0..91
 //
 //   Then records, each: u8 tag, u8 zero, u16 count, payload.
@@ -65,6 +67,9 @@ constexpr size_t kMindSummaryLineMax = 96;
 // Stored in files: never renumber.
 enum class MindCondition : uint8_t { Baseline = 0, Meditation = 1, Control = 2, Sham = 3 };
 enum class MindMode : uint8_t { Open = 0, Directed = 1 };
+// Chosen by hand, drawn at random for this run, or taken from a balanced
+// block (two meditation and two control runs in an order drawn at random).
+enum class MindAssignment : uint8_t { Chosen = 0, Random = 1, Balanced = 2 };
 enum class MindViz : uint8_t {
     None = 0, Orb = 1, Balance = 2, Tree = 3, Mandala = 4, River = 5, Star = 6, Flame = 7,
     Lotus = 8, Labyrinth = 9, Waterfall = 10, Vortex = 11, Pendulum = 12,
@@ -76,6 +81,9 @@ enum class MindEnd : uint32_t { Completed = 0, Stopped = 1, SourceFailed = 2, Ca
 const char* mindConditionName(MindCondition c);
 const char* mindModeName(MindMode m);
 const char* mindTargetName(MindTarget t);
+const char* mindAssignmentName(MindAssignment a);
+// "More ones", "More zeros", "Category 3" (categories counted from 1 for people).
+void mindTargetText(MindTarget t, uint8_t category, char* out, size_t capacity);
 const char* mindVizName(MindViz v);
 const char* mindEndName(MindEnd e);
 const char* rngIdName(RngId id);
@@ -88,6 +96,8 @@ struct MindHeader {
     MindCondition condition = MindCondition::Baseline;
     MindMode mode = MindMode::Open;
     MindTarget target = MindTarget::None;
+    uint8_t category = 0;  // of a category target
+    MindAssignment assignment = MindAssignment::Chosen;
     MindViz viz = MindViz::None;
     bool audioOn = false;
     uint16_t rate = 100;
@@ -101,6 +111,21 @@ struct MindHeader {
     float primaryHz = 0.0f;
     float beatHz = 0.0f;
 };
+
+// Drawing the condition of a run (RES-MIND-004). Only meditation and control
+// are drawn; the participant is told the result before the run starts.
+//
+// Random: each run on its own, meditation or control with equal chance.
+MindCondition mindDrawCondition(uint32_t random);
+// Balanced: blocks of four runs, two of each, in one of the six possible
+// orders drawn when a block begins. Kept between runs (and restarts) by the
+// caller. `random` is a fresh random number; it is used only when a new
+// block begins.
+struct MindBlock {
+    uint8_t order = 0;  // bit i set: run i of the block is a control run
+    uint8_t used = 4;   // runs of the block already given out; 4: begin a new block
+};
+MindCondition mindBlockNext(MindBlock& block, uint32_t random);
 
 // True when the header describes an experiment that may be run and stored:
 // known source, rate and window in range, and a target exactly when the mode
@@ -191,6 +216,8 @@ struct MindRecord {
     MindCondition condition = MindCondition::Baseline;
     MindMode mode = MindMode::Open;
     MindTarget target = MindTarget::None;
+    uint8_t category = 0;
+    MindAssignment assignment = MindAssignment::Chosen;
     MindViz viz = MindViz::None;
     uint16_t rate = 0;
     uint64_t samples = 0;
