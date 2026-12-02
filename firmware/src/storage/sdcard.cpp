@@ -166,6 +166,29 @@ bool nextFile(const char* directory, const char* current, char* out, uint8_t cap
     return found;
 }
 
+bool previousFile(const char* directory, const char* current, char* out, uint8_t capacity) {
+    bool havePrevious = false, found = false;
+    char previous[kNameLength];
+    forEachEntry(directory, [&](const char* name, bool isDir) {
+        if (isDir) return true;
+        if (havePrevious && strcmp(name, current) == 0) {
+            strlcpy(out, previous, capacity);
+            found = true;
+            return false;
+        }
+        strlcpy(previous, name, sizeof(previous));
+        havePrevious = true;
+        return true;
+    });
+    // The first file, or one no longer there: the last file of the folder,
+    // which is what `previous` holds after the whole walk.
+    if (!found && havePrevious) {
+        strlcpy(out, previous, capacity);
+        found = true;
+    }
+    return found;
+}
+
 bool visitFiles(const char* directory, FileVisitor visitor, void* context) {
     if (!mounted) return false;
     File dir = SD.open(directory);

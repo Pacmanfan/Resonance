@@ -35,6 +35,7 @@ constexpr uint8_t kIdVolumeUp = 22;
 constexpr uint8_t kIdBluetooth = 23;
 constexpr uint8_t kIdBtDevice = 30;      // 30..34: found devices
 constexpr uint8_t kIdBtDisconnect = 40;
+constexpr uint8_t kIdBtForget = 41;
 constexpr uint8_t kIdSoundEntry = 50;    // 50..53: listed entries
 constexpr uint8_t kIdSoundUp = 60;
 constexpr uint8_t kIdSoundPrev = 61;
@@ -42,6 +43,8 @@ constexpr uint8_t kIdSoundNext = 62;
 constexpr uint8_t kIdSoundPlay = 63;
 constexpr uint8_t kIdSoundVolDown = 64;
 constexpr uint8_t kIdSoundVolUp = 65;
+constexpr uint8_t kIdTrackPrev = 66;
+constexpr uint8_t kIdTrackNext = 67;
 constexpr uint8_t kIdNoise = 70;
 constexpr uint8_t kIdNoiseDown = 71;
 constexpr uint8_t kIdNoiseUp = 72;
@@ -506,8 +509,11 @@ void Ui::drawBluetooth() {
         label("Connected to", 12, y, kTextDim, kFontSmall);
         label(_status.btPeer[0] ? _status.btPeer : "a remembered device", 12, y + 16, kTeal, kFontText);
         addButton(8, y + 48, 224, 38, "Disconnect", kIdBtDisconnect);
-        label("Disconnect to choose another", 12, y + 96, kTextDim, kFontSmall);
-        label("device from the list.", 12, y + 112, kTextDim, kFontSmall);
+        addButton(8, y + 92, 224, 38, "Forget this device", kIdBtForget);
+        label("Disconnect to choose another", 12, y + 140, kTextDim, kFontSmall);
+        label("device from the list. Forget:", 12, y + 156, kTextDim, kFontSmall);
+        label("it no longer reconnects by", 12, y + 172, kTextDim, kFontSmall);
+        label("itself; pair it again to use it.", 12, y + 188, kTextDim, kFontSmall);
         return;
     }
     if (_status.btState == kBtConnecting) {
@@ -634,9 +640,12 @@ void Ui::drawSound() {
     const char* action = _status.playerState == kPlayerPlaying ? "PAUSE" : "PLAY";
     snprintf(_playLabel, sizeof(_playLabel), "%s %u%%", action, static_cast<unsigned>(_status.backgroundVolume));
     const int16_t playY = kContentTop + 194;
-    addButton(4, playY, 46, 30, "-", kIdSoundVolDown);
-    addButton(54, playY, 132, 30, _playLabel, kIdSoundPlay);
-    addButton(190, playY, 46, 30, "+", kIdSoundVolUp);
+    // Previous track, volume down, play / pause, volume up, next track.
+    addButton(4, playY, 30, 30, "|<", kIdTrackPrev);
+    addButton(38, playY, 30, 30, "-", kIdSoundVolDown);
+    addButton(72, playY, 96, 30, _playLabel, kIdSoundPlay);
+    addButton(172, playY, 30, 30, "+", kIdSoundVolUp);
+    addButton(206, playY, 30, 30, ">|", kIdTrackNext);
     drawSoundStatus();
 }
 
@@ -833,6 +842,12 @@ void Ui::onButton(uint8_t id) {
         _pending = Event::BluetoothConnect;
     } else if (id == kIdBtDisconnect) {
         _pending = Event::BluetoothDisconnect;
+    } else if (id == kIdBtForget) {
+        _pending = Event::BluetoothForget;
+    } else if (id == kIdTrackPrev) {
+        _pending = Event::SoundTrackPrev;
+    } else if (id == kIdTrackNext) {
+        _pending = Event::SoundTrackNext;
     } else if (id >= kIdSoundEntry && id < kIdSoundEntry + 4) {
         _eventArg = static_cast<uint8_t>(id - kIdSoundEntry);
         _pending = Event::SoundOpen;

@@ -50,6 +50,9 @@ uint8_t list(const char* directory, uint16_t skip, Entry* out, uint8_t capacity,
 // when `current` is the last or is not found). Returns false when the
 // directory holds no sound file.
 bool nextFile(const char* directory, const char* current, char* out, uint8_t capacity);
+// The sound file before `current` (the last one when `current` is the first
+// or is not found).
+bool previousFile(const char* directory, const char* current, char* out, uint8_t capacity);
 
 // Files other than sounds (stored sessions, sequences, settings, uploads
 // over the serial line). Every path is absolute on the card; this module is

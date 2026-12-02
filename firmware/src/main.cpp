@@ -859,7 +859,7 @@ void runDisplayBenchmark() {
 }
 
 // Serial diagnostics, for development (RES-17 "serial diagnostic output").
-//   report | heap | caps | bench | radio | mktest | put <path> <bytes> | play <path> | pause | resume | player | stop | session | session start <n> | session stop | bt | bt connect <n> | volume <n> | audio on | audio off
+//   report | heap | caps | bench | radio | mktest | put <path> <bytes> | play <path> | pause | resume | next | prev | player | stop | session | session start <n> | session stop | bt | bt connect <n> | bt forget | volume <n> | audio on | audio off
 void runCommand(char* line) {
     if (strcmp(line, "report") == 0) {
         printReport();
@@ -1222,12 +1222,22 @@ void runCommand(char* line) {
         Serial.printf("STREAM %lu frames/s in %lu request(s) of %lu..%lu frames\n",
                       static_cast<unsigned long>(stats.framesPerSecond), static_cast<unsigned long>(stats.calls),
                       static_cast<unsigned long>(stats.smallestCall), static_cast<unsigned long>(stats.largestCall));
+    } else if (strcmp(line, "bt forget") == 0) {
+        setAudio(false);
+        btaudio::forget();
+        Serial.println("BT forgot the device");
+    } else if (strcmp(line, "next") == 0 || strcmp(line, "prev") == 0) {
+        char other[sdcard::kNameLength];
+        const bool found = trackName[0] != '\0' && (line[0] == 'n' ? sdcard::nextFile(trackDir, trackName, other, sizeof(other))
+                                                                    : sdcard::previousFile(trackDir, trackName, other, sizeof(other)));
+        if (found) playTrack(trackDir, other);
+        else Serial.println("PLAYER no track to move from");
     } else if (strncmp(line, "bt connect ", 11) == 0) {
         btaudio::connect(static_cast<uint8_t>(atoi(line + 11)));
     } else if (strcmp(line, "radio") == 0) {
         startRadio();
     } else if (line[0] != '\0') {
-        Serial.println("commands: report | heap | mind ... | tap <x> <y> | ui | lab | state | state save | state clear | caps | bench | bench audio | tone | tone phase <L> <R> [s] | tone invert <L> <R> | tone partial <1|2> <percent> | sweep lin|exp <fromP> <toP> <fromB> <toB> <s> | descent lin|exp <startB> <trans s> <hold s> <B1> [B2..] | breath | breath <in s> <hold s> <out s> <hold s> [depth] | breath off | seq | seq default | seq step <n> <Hz> <s> | seq remove <n> | seq glide <s> | seq beat <Hz> | seq save|load|delete <slot> | seq use | usession | usession breath <stage> <in ds> <hold ds> <out ds> <hold ds> <depth> | usession voice <stage> <percent> [path] | usession run | layer | layer <tone|partials|noise|voice> on|off|level <n>|fade <s> | voice fade <in s> <out s> | noise off|white|pink|brown [percent] | usession save|load|delete <slot> | radio | mktest | put <path> <bytes> | play <path> | pause | resume | player | stop | session | session start <n> | session stop | bt | bt connect <n> | volume <n> | audio on | audio off");
+        Serial.println("commands: report | heap | mind ... | tap <x> <y> | ui | lab | state | state save | state clear | caps | bench | bench audio | tone | tone phase <L> <R> [s] | tone invert <L> <R> | tone partial <1|2> <percent> | sweep lin|exp <fromP> <toP> <fromB> <toB> <s> | descent lin|exp <startB> <trans s> <hold s> <B1> [B2..] | breath | breath <in s> <hold s> <out s> <hold s> [depth] | breath off | seq | seq default | seq step <n> <Hz> <s> | seq remove <n> | seq glide <s> | seq beat <Hz> | seq save|load|delete <slot> | seq use | usession | usession breath <stage> <in ds> <hold ds> <out ds> <hold ds> <depth> | usession voice <stage> <percent> [path] | usession run | layer | layer <tone|partials|noise|voice> on|off|level <n>|fade <s> | voice fade <in s> <out s> | noise off|white|pink|brown [percent] | usession save|load|delete <slot> | radio | mktest | put <path> <bytes> | play <path> | pause | resume | next | prev | player | stop | session | session start <n> | session stop | bt | bt connect <n> | bt forget | volume <n> | audio on | audio off");
     }
 }
 
@@ -1768,6 +1778,18 @@ void loop() {
             loadSoundPage();
             refreshStatus();
             break;
+        case gui::Event::SoundTrackPrev:
+        case gui::Event::SoundTrackNext: {
+            // Within the folder of the track that was chosen, round at the ends.
+            if (trackName[0] == '\0') break;
+            char other[sdcard::kNameLength];
+            const bool found = event == gui::Event::SoundTrackNext
+                                   ? sdcard::nextFile(trackDir, trackName, other, sizeof(other))
+                                   : sdcard::previousFile(trackDir, trackName, other, sizeof(other));
+            if (found) playTrack(trackDir, other);
+            refreshStatus();
+            break;
+        }
         case gui::Event::SoundPlayPause:
             if (player::state() == player::State::Playing) player::pause();
             else if (player::state() == player::State::Paused) player::resume();
@@ -1896,6 +1918,12 @@ void loop() {
         case gui::Event::BluetoothDisconnect:
             setAudio(false);
             btaudio::disconnect();
+            refreshStatus();
+            break;
+        case gui::Event::BluetoothForget:
+            setAudio(false);
+            btaudio::forget();
+            Serial.println("BT forgot the device");
             refreshStatus();
             break;
         default:

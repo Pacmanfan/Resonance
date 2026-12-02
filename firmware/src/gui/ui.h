@@ -32,6 +32,9 @@ enum class Event : uint8_t {
     VolumeDown,
     BluetoothConnect,     // connect to the found device number eventArg()
     BluetoothDisconnect,
+    BluetoothForget,      // forget the connected device: it is not reconnected by itself
+    SoundTrackPrev,       // the file before the current track in its folder
+    SoundTrackNext,       // the file after it
     SoundOpen,        // open the listed entry number eventArg(): enter a folder or play a file
     SoundUp,          // to the parent folder
     SoundPagePrev,

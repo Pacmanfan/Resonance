@@ -31,9 +31,9 @@ eye**; until someone has listened to them they are not "done".
 - Listening verification of everything in the table, and correction of what
   it turns up (clicks, levels, legibility, button sizes).
 - Stream and memory figures with the Lab active under Bluetooth.
-- Player transport controls (seek, previous / next).
-- Bluetooth device management on screen: forget a device, choose among
-  remembered ones.
+- Player seek (previous / next track exist since 0.14.1).
+- Bluetooth: choosing among several remembered devices (forgetting one
+  exists since 0.14.1).
 - Noise type kept across restarts; card inserted while running recognised
   without a restart.
 - Settling the MP3 decoder licence question so that firmware binaries can be

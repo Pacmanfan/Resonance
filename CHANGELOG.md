@@ -8,6 +8,16 @@ Versions before 0.10.0 were never published as releases.
 "Not verified by a person" means: built, host-tested and exercised on the
 board through serial commands, but not yet judged by ear or eye.
 
+## 0.14.1 — 2026-12-02
+
+Built and host-tested; **not yet run on the board.**
+
+- SND: |< and >| play the file before or after the current one in its
+  folder (serial `prev`, `next`).
+- Bluetooth screen: FORGET THIS DEVICE removes the pairing and the record of
+  the last connection, so the device no longer reconnects by itself (serial
+  `bt forget`).
+
 ## 0.14.0 — 2026-12-02
 
 Mindfield items of the development directive that were still missing. Built

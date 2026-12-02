@@ -1,2 +1,2 @@
 #pragma once
-#define RESONANCE_VERSION "0.14.0"
+#define RESONANCE_VERSION "0.14.1"

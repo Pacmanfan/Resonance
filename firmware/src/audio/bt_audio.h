@@ -44,6 +44,12 @@ void connect(uint8_t index);
 // Drops the connection and goes back to scanning.
 void disconnect();
 
+// Forgets the connected (or last) device: removes its pairing from the
+// stack and the record of the last connection, so that it is not
+// reconnected by itself, then disconnects. To use it again it is paired
+// again from the list (RES-BT-002).
+void forget();
+
 // Name of the connected or chosen device; empty when unknown (a device
 // reconnected from memory has no name until it is found by a scan).
 const char* peerName();

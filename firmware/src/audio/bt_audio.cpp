@@ -2,6 +2,7 @@
 
 #include <Arduino.h>
 #include <BluetoothA2DPSource.h>
+#include <esp_gap_bt_api.h>
 
 #include "../storage/settings_store.h"
 
@@ -249,6 +250,17 @@ void disconnect() {
     source().disconnect();
     rescanAtMs = millis() + 1500;
     if (rescanAtMs == 0) rescanAtMs = 1;
+}
+
+void forget() {
+    if (!started) return;
+    esp_bd_addr_t address;
+    memcpy(address, *source().get_last_peer_address(), sizeof(address));
+    source().clean_last_connection();
+    bool known = false;
+    for (uint8_t b : address) known = known || b != 0;
+    if (known) esp_bt_gap_remove_bond_device(address);
+    disconnect();
 }
 
 const char* peerName() { return chosenName; }

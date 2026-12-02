@@ -87,12 +87,14 @@ wired.
 | `play <path>` | Play a file below `RESONANCE/AUDIO`, e.g. `play CUSTOM/test.wav` |
 | `player` | Player state, position, buffer fill, underruns, last error |
 | `pause` / `resume` | Pause and resume |
+| `next` / `prev` | Play the file after or before the current one in its folder |
 | `stop` | Stop the player |
 | `put <path> <bytes>` | Receive a file over serial; use `tools/serial_put.py` |
 | `session` | Session state, stage, time left, beat frequency, level |
 | `session start <n>` / `session stop` | Start program n (0 = timer) or stop with the fade |
 | `bt` | Bluetooth state, the audio devices in range, and a `STREAM` line: longest gap between audio requests, longest render, stutters (gaps over 60 ms) and underruns since last asked |
 | `bt connect <n>` | Connect to found device number n |
+| `bt forget` | Forget the connected device: remove its pairing and the record of the last connection, then disconnect |
 | `volume <n>` | Set the master volume in percent |
 | `audio on` / `audio off` | Start or stop the tone |
 | `tap <x> <y>` / `ui` | Act as if the screen had been touched there / describe the screen now shown |

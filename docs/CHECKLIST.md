@@ -40,8 +40,15 @@ About an hour for the whole list. Firmware 0.14.0 or later.
 - [ ] Open a folder, tap a file: it plays; the status line counts up.
 - [ ] PAUSE / PLAY: pauses and resumes where it was, no click.
 - [ ] Let a file play to its end: the next one in the folder follows.
+- [ ] |< and >| go to the file before and after; at the ends they go round.
 - [ ] Tone and file together: both audible, no distortion at the highest
       volume you would use.
+
+## Bluetooth
+
+- [ ] HOME → BT: FORGET THIS DEVICE disconnects. Switch the device off and
+      on: the headset is not reconnected by itself. Pair it again from the
+      list.
 
 ## Sessions (SESS)
 

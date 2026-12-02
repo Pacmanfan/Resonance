@@ -1,0 +1,38 @@
+{
+ "work": "WORK-000053",
+ "runs": [
+  {
+   "at": "2026-12-02T16:56:40.807501+00:00",
+   "verdict": "PASS",
+   "gate_version": 3,
+   "work": "WORK-000053",
+   "request": "2026-11-17-resonance-complete-project-dev-req-chat-20261117-001.md",
+   "request_id": "REQ-CHAT-20261117-001",
+   "request_fingerprint": "21c466c017265eabefac95c6024a70b2cec541b97a6bf43dd2f48a4d57641a35",
+   "request_code_paths": [
+    "firmware/lib/resonance_core/src/rc_help.cpp",
+    "firmware/src/audio/bt_audio.cpp",
+    "firmware/src/audio/bt_audio.h",
+    "firmware/src/gui/ui.cpp",
+    "firmware/src/gui/ui.h",
+    "firmware/src/main.cpp",
+    "firmware/src/storage/sdcard.cpp",
+    "firmware/src/storage/sdcard.h",
+    "firmware/src/version.h"
+   ],
+   "test_runs": [
+    "20261202T115609-3900036"
+   ],
+   "evidence": [
+    "VER-000054"
+   ],
+   "head": "35bb4b1988f7fe9284c8dfd888deff1cc351c977",
+   "agent_id": "agent-dev-20261117205050-9ef7a9",
+   "fails": [],
+   "warns": [
+    "4 unowned change(s) in the tree (not this request's; never committed by it)"
+   ],
+   "passes": 13
+  }
+ ]
+}

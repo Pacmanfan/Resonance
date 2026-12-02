@@ -37,7 +37,7 @@ const Topic kTopics[kHelpTopics] = {
      "The middle button turns the tone ON or OFF. Minus and plus set the volume. Nothing sounds by itself after switching on.\n"
      "\n"
      "# Bluetooth\n"
-     "The BT button shows the headset or speaker in use. Tap it to choose one: put the headset in pairing mode and tap its name.\n"
+     "The BT button shows the headset or speaker in use. Tap it to choose one: put the headset in pairing mode and tap its name. FORGET THIS DEVICE stops it reconnecting by itself.\n"
      "\n"
      "# Last lines\n"
      "The card or a running session, then what is sounding now."},
@@ -58,7 +58,7 @@ const Topic kTopics[kHelpTopics] = {
      "Tap a folder to open it, UP to go back, a file to play it. The arrows turn the page of a long list. When a file ends the next one in the folder follows.\n"
      "\n"
      "# Controls\n"
-     "PAUSE and PLAY, and minus and plus for the level of the file. A file plays together with the tone and the noise."},
+     "|< and >| go to the file before or after in the same folder. PAUSE and PLAY, and minus and plus for the level of the file. A file plays together with the tone and the noise."},
     {"SESSIONS",
      "# What a session is\n"
      "A timed run that turns the tone on, moves the beat as programmed, and fades out at the end.\n"
