@@ -1,0 +1,33 @@
+{
+ "work": "WORK-000054",
+ "runs": [
+  {
+   "at": "2026-12-02T16:58:33.095131+00:00",
+   "verdict": "PASS",
+   "gate_version": 3,
+   "work": "WORK-000054",
+   "request": "2026-11-23-resonance-master-development-d-req-chat-20261123-001.md",
+   "request_id": "REQ-CHAT-20261123-001",
+   "request_fingerprint": "379189aa0fe2c3348693e919eac8b1b36ce2f313174ae1e558be827c63d8b2d5",
+   "request_code_paths": [
+    "firmware/lib/resonance_core/src/rc_help.cpp",
+    "firmware/src/gui/ui.cpp",
+    "firmware/src/gui/ui_advanced.cpp",
+    "firmware/src/version.h"
+   ],
+   "test_runs": [
+    "20261202T115800-3917483"
+   ],
+   "evidence": [
+    "VER-000055"
+   ],
+   "head": "fd9c85cab1cd2e291daae47602db815e6cb6664c",
+   "agent_id": "agent-dev-20261117205050-9ef7a9",
+   "fails": [],
+   "warns": [
+    "4 unowned change(s) in the tree (not this request's; never committed by it)"
+   ],
+   "passes": 13
+  }
+ ]
+}

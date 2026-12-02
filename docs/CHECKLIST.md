@@ -56,7 +56,7 @@ About an hour for the whole list. Firmware 0.14.0 or later.
       end fades out.
 - [ ] Timer: stops by itself after its length.
 
-## Studio (ADV → ADVANCED)
+## Studio (ADV → STUDIO)
 
 - [ ] **Layer mixer**: each layer on/off and level does what it says;
       fades are smooth.

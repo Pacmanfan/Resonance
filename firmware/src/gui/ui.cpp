@@ -715,7 +715,7 @@ void Ui::drawSettings() {
     addButton(8, kContentTop + 26, 56, 38, "-", kIdBrightnessDown);
     addButton(176, kContentTop + 26, 56, 38, "+", kIdBrightnessUp);
 
-    addButton(8, kContentTop + 76, 224, 36, "ADVANCED", kIdAdvanced);
+    addButton(8, kContentTop + 76, 224, 36, "STUDIO", kIdAdvanced);
     addButton(8, kContentTop + 118, 224, 36, "MINDFIELD", kIdMindfield);
     drawSettingsValues();
 }

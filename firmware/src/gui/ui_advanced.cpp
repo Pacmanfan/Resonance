@@ -90,7 +90,7 @@ const char* Ui::subTitle() const {
         case Sub::MindRun: return _adv.mind.replaying ? "REPLAY" : rc::mindVizName(_adv.mind.shownViz);
         case Sub::MindResult: return "RESULT";
         case Sub::MindHistory: return "HISTORY";
-        default: return "ADVANCED";
+        default: return "STUDIO";
     }
 }
 

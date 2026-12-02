@@ -274,7 +274,7 @@ controls above - SHALL be kept and switched between without a step in the
 output. With loudness matching on, the louder of the two SHALL be turned down
 so that both have the same A-weighted level; neither SHALL ever be turned up.
 With every control at rest the output SHALL be sample for sample that without
-the Lab. The Lab SHALL be one screen behind the ADVANCED entry. Nothing SHALL
+the Lab. The Lab SHALL be one screen behind the STUDIO entry. Nothing SHALL
 be claimed for any of its settings (brief §3.H, RES-PROC-006).
 
 ### RES-PLAY-007 — Fades of the recording layer
@@ -418,7 +418,7 @@ effect SHALL be claimed for any frequency (RES-PROC-006).
 ### RES-GUI-006 — Advanced screens
 
 The layer mixer, the breathing pacer, the session builder and the frequency
-sequences SHALL each have a touchscreen screen, reached from one ADVANCED
+sequences SHALL each have a touchscreen screen, reached from one STUDIO
 entry on the ADV tab (named SET before 0.13.0; the session builder also from
 the SESS tab). The five
 tabs SHALL stay as they are and Home SHALL gain no button. The header of an

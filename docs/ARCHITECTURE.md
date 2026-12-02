@@ -113,7 +113,7 @@ none.
 
 ## Interface
 
-Five tabs — HOME, FREQ, SND, SESS, ADV — and, behind ADVANCED on ADV (and
+Five tabs — HOME, FREQ, SND, SESS, ADV — and, behind STUDIO on ADV (and
 BUILD on SESS), the layer mixer, breathing, session builder, sequence and
 Resonance Lab screens. Tapping the header of an advanced screen goes back
 one level. Widgets are a few hundred lines of our own on LovyanGFX.

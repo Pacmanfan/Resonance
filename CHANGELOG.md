@@ -8,6 +8,11 @@ Versions before 0.10.0 were never published as releases.
 "Not verified by a person" means: built, host-tested and exercised on the
 board through serial commands, but not yet judged by ear or eye.
 
+## 0.14.2 — 2026-12-02
+
+- The ADVANCED entry on the ADV tab is called STUDIO, as the development
+  directive names it. The settings file keeps its name, `ADVANCED.TXT`.
+
 ## 0.14.1 — 2026-12-02
 
 Built and host-tested; **not yet run on the board.**
